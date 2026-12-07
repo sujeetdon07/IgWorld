@@ -33,35 +33,35 @@ export function ToolPageTemplate({ tool, contentSection }: ToolPageTemplateProps
       <Breadcrumbs items={[{ label: tool.shortName }]} />
 
       {/* Hero & Downloader Section with Ambient Aura */}
-      <section className="relative pt-8 sm:pt-14 pb-4 px-4 sm:px-6 lg:px-8 text-center overflow-hidden">
+      <section className="relative pt-2 sm:pt-5 pb-2 px-4 sm:px-6 lg:px-8 text-center overflow-hidden">
         {/* Ambient aura glow */}
         <div className="ambient-aura-pink" />
         <div className="ambient-aura-purple" />
 
-        <div className="relative z-10 max-w-[860px] mx-auto space-y-4">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)]/85 backdrop-blur-md text-[var(--text-secondary)] text-xs font-semibold shadow-xs">
+        <div className="relative z-10 max-w-[860px] mx-auto space-y-2 sm:space-y-3">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)]/85 backdrop-blur-md text-[var(--text-secondary)] text-[11px] sm:text-xs font-semibold shadow-xs">
             <span className="relative flex h-2 w-2">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#10b981] opacity-75"></span>
               <span className="relative inline-flex rounded-full h-2 w-2 bg-[#10b981]"></span>
             </span>
             <span>Direct Instagram CDN</span>
             <span className="text-[var(--text-muted)]">•</span>
-            <span className="text-[#e1306c] font-bold">Lossless 1080p Quality</span>
+            <span className="text-[#e1306c] font-bold">Original Quality</span>
             <span className="text-[var(--text-muted)]">•</span>
-            <span>Zero Sign-Up</span>
+            <span>Zero Login</span>
           </div>
 
-          <h1 className="text-4xl sm:text-6xl font-extrabold tracking-tight text-[var(--text-primary)] leading-[1.12]">
+          <h1 className="text-2xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-[var(--text-primary)] leading-[1.12]">
             <span className="gradient-text-insta">{tool.h1}</span>
           </h1>
 
-          <p className="text-base sm:text-lg text-[var(--text-secondary)] max-w-2xl mx-auto leading-relaxed">
-            {tool.name} saves a public {tool.shortName.toLowerCase()} in your browser. Paste the Instagram link, including an instagram.com/share/ copy link, and download the file Instagram published. No login is required. Private accounts are not supported. Updated {CONTENT_UPDATED}.
+          <p className="text-xs sm:text-base text-[var(--text-secondary)] max-w-2xl mx-auto leading-snug sm:leading-relaxed">
+            {tool.subtitle} No login required. Public content only. Updated {CONTENT_UPDATED}.
           </p>
         </div>
 
         {/* Pre-configured Downloader Form */}
-        <div className="relative z-10 mt-8 sm:mt-10">
+        <div className="relative z-10 mt-4 sm:mt-5">
           <DownloaderForm toolType={tool.id} placeholderText={tool.placeholder} />
         </div>
       </section>

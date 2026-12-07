@@ -26,11 +26,12 @@ export const APP_CONFIG = {
   supportEmail: "support@igworld.app",
 };
 
-export const VIDORA_PLAYER_APP = {
-  name: "Vidora Player",
+export const VIDOVISTA_APP = {
+  name: "VidoVista - Video Player App",
+  shortName: "VidoVista",
   packageId: "com.vidora.player",
   playStoreUrl: "https://play.google.com/store/apps/details?id=com.vidora.player",
-  tagline: "Watch your saved Instagram Reels & MP4 videos offline on Android in smooth HD.",
+  tagline: "Play your saved Instagram Reels & MP4 videos offline in smooth HD.",
 };
 
 export const TOOLS: Record<string, ToolDefinition> = {

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import Image from "next/image";
-import { TOOLS, LEGAL_PAGES, VIDORA_PLAYER_APP } from "@/lib/constants";
+import { TOOLS, LEGAL_PAGES, VIDOVISTA_APP } from "@/lib/constants";
 
 export function Footer() {
   return (
@@ -132,12 +132,12 @@ export function Footer() {
               </li>
               <li>
                 <a
-                  href={VIDORA_PLAYER_APP.playStoreUrl}
+                  href={VIDOVISTA_APP.playStoreUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="text-[#e1306c] font-semibold hover:underline transition-colors"
                 >
-                  {VIDORA_PLAYER_APP.name} (Google Play)
+                  {VIDOVISTA_APP.name} (Google Play)
                 </a>
               </li>
             </ul>

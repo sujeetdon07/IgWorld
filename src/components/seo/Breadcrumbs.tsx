@@ -12,7 +12,7 @@ interface BreadcrumbsProps {
 
 export function Breadcrumbs({ items }: BreadcrumbsProps) {
   return (
-    <nav aria-label="Breadcrumb" className="max-w-[1240px] mx-auto px-4 sm:px-6 lg:px-8 py-3">
+    <nav aria-label="Breadcrumb" className="max-w-[1240px] mx-auto px-4 sm:px-6 lg:px-8 py-2">
       <ol className="flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
         <li>
           <Link

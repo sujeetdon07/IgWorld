@@ -19,7 +19,7 @@ import {
   Play
 } from "lucide-react";
 import { ExtractedMediaData } from "@/lib/types/api";
-import { VIDORA_PLAYER_APP } from "@/lib/constants";
+import { VIDOVISTA_APP } from "@/lib/constants";
 
 const CarouselSlider = dynamic(
   () => import("./CarouselSlider").then((mod) => mod.CarouselSlider),
@@ -436,7 +436,7 @@ export function ResultCard({ data, onReset }: ResultCardProps) {
             </div>
             <div>
               <p className="font-semibold text-[var(--text-primary)]">
-                Play saved MP4 videos offline on Android with {VIDORA_PLAYER_APP.name}
+                Play saved MP4 videos offline on Android with {VIDOVISTA_APP.name}
               </p>
               <p className="text-[11px] text-[var(--text-muted)]">
                 Lightweight offline media player for your downloaded Reels and clips.
@@ -444,12 +444,12 @@ export function ResultCard({ data, onReset }: ResultCardProps) {
             </div>
           </div>
           <a
-            href={VIDORA_PLAYER_APP.playStoreUrl}
+            href={VIDOVISTA_APP.playStoreUrl}
             target="_blank"
             rel="noopener noreferrer"
             className="w-full sm:w-auto px-3 py-1.5 rounded-lg btn-gradient-insta font-semibold text-xs flex items-center justify-center gap-1.5 shrink-0"
           >
-            <span>Get Vidora</span>
+            <span>Get {VIDOVISTA_APP.shortName}</span>
             <ExternalLink className="w-3 h-3 stroke-[2]" />
           </a>
         </div>

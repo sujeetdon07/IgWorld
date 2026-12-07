@@ -317,7 +317,7 @@ export function DownloaderForm({
   const detectedUser = useMemo(() => extractAccountUsername(url), [url]);
 
   return (
-    <div className="w-full max-w-[840px] mx-auto space-y-4">
+    <div className="w-full max-w-[840px] mx-auto space-y-2.5 sm:space-y-3">
       {/* Tool Category Selector */}
       {showTabs && (
         <ToolTabs
@@ -328,12 +328,12 @@ export function DownloaderForm({
       )}
 
       {/* Downloader Dock Card */}
-      <div className="glass-dock p-2 sm:p-2.5 transition-all relative">
+      <div className="glass-dock p-1.5 sm:p-2 transition-all relative">
         <form onSubmit={handleSubmit} className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
 
           {/* Input Field Wrapper */}
           <div className="relative flex-1 flex items-center rounded-xl bg-[var(--bg-subtle)]/80 border border-[var(--border-subtle)] focus-within:border-[#e1306c] focus-within:bg-[var(--bg-surface)] focus-within:ring-3 focus-within:ring-[#e1306c]/15 transition-all">
-            <div className="pl-4 pr-1 flex items-center pointer-events-none text-[#e1306c]/70">
+            <div className="pl-3.5 pr-1 flex items-center pointer-events-none text-[#e1306c]/70">
               <Link2 className="w-4.5 h-4.5 stroke-[1.8]" />
             </div>
 
@@ -350,7 +350,7 @@ export function DownloaderForm({
               disabled={isLoading}
               autoComplete="off"
               spellCheck="false"
-              className="w-full h-12 sm:h-14 px-2.5 bg-transparent text-[var(--text-primary)] placeholder-[var(--text-muted)] text-sm sm:text-base outline-none focus:outline-none focus-visible:outline-none"
+              className="w-full h-11 sm:h-13 px-2 bg-transparent text-[var(--text-primary)] placeholder-[var(--text-muted)] text-sm sm:text-base outline-none focus:outline-none focus-visible:outline-none"
             />
 
             {/* In-field Actions: Clear / Paste */}
@@ -382,7 +382,7 @@ export function DownloaderForm({
           <button
             type="submit"
             disabled={isLoading}
-            className="h-12 sm:h-14 px-6 sm:px-8 rounded-xl btn-gradient-insta font-semibold text-sm sm:text-base flex items-center justify-center gap-2 cursor-pointer btn-tactile shrink-0 disabled:opacity-50 select-none"
+            className="h-11 sm:h-13 px-6 sm:px-8 rounded-xl btn-gradient-insta font-semibold text-sm sm:text-base flex items-center justify-center gap-2 cursor-pointer btn-tactile shrink-0 disabled:opacity-50 select-none"
           >
             {isLoading ? (
               <>

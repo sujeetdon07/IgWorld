@@ -21,7 +21,7 @@ import {
 } from "lucide-react";
 import Image from "next/image";
 import { ThemeToggle } from "./ThemeToggle";
-import { VIDORA_PLAYER_APP } from "@/lib/constants";
+import { VIDOVISTA_APP } from "@/lib/constants";
 
 const QUICK_NAV_TOOLS = [
   { name: "Reels", href: "/instagram-reels-downloader", icon: Film },
@@ -67,7 +67,7 @@ export function Navbar() {
   }
 
   return (
-    <header className="sticky top-0 z-50 w-full h-16 bg-[var(--nav-bg)] backdrop-blur-xl border-b border-[var(--border-subtle)] transition-colors">
+    <header className="sticky top-0 z-50 w-full h-14 sm:h-15 bg-[var(--nav-bg)] backdrop-blur-xl border-b border-[var(--border-subtle)] transition-colors">
       <div className="max-w-[1240px] mx-auto px-4 sm:px-6 lg:px-8 h-full flex items-center justify-between gap-4">
 
         {/* Brand Logo */}
@@ -160,18 +160,18 @@ export function Navbar() {
           </div>
         </nav>
 
-        {/* Right Controls: Vidora App CTA, Theme Toggle & Mobile Menu Trigger */}
+        {/* Right Controls: VidoVista App CTA, Theme Toggle & Mobile Menu Trigger */}
         <div className="flex items-center gap-2">
           <a
-            href={VIDORA_PLAYER_APP.playStoreUrl}
+            href={VIDOVISTA_APP.playStoreUrl}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1.5 h-8 sm:h-9 px-2.5 sm:px-3.5 rounded-lg btn-gradient-insta text-xs font-semibold shadow-xs shrink-0 select-none"
-            title="Download Vidora Player on Google Play"
+            title={`Download ${VIDOVISTA_APP.name} on Google Play`}
           >
             <Play className="w-3.5 h-3.5 fill-current shrink-0" />
-            <span className="hidden sm:inline">Vidora App</span>
-            <span className="sm:hidden">App</span>
+            <span className="hidden sm:inline">{VIDOVISTA_APP.shortName} App</span>
+            <span className="sm:hidden">{VIDOVISTA_APP.shortName}</span>
           </a>
 
           <ThemeToggle />
@@ -220,7 +220,7 @@ export function Navbar() {
 
           <div className="border-t border-[var(--border-subtle)] pt-2 mt-3 space-y-1">
             <a
-              href={VIDORA_PLAYER_APP.playStoreUrl}
+              href={VIDOVISTA_APP.playStoreUrl}
               target="_blank"
               rel="noopener noreferrer"
               onClick={() => setMobileMenuOpen(false)}
@@ -228,7 +228,7 @@ export function Navbar() {
             >
               <span className="flex items-center gap-3">
                 <Play className="w-4 h-4 fill-current shrink-0" />
-                <span>Get {VIDORA_PLAYER_APP.name} (Android)</span>
+                <span>Get {VIDOVISTA_APP.name} (Android)</span>
               </span>
               <ExternalLink className="w-3.5 h-3.5 shrink-0" />
             </a>

@@ -22,7 +22,7 @@ import {
 import { DownloaderForm } from "@/components/downloader/DownloaderForm";
 import { FaqAccordion } from "@/components/seo/FaqAccordion";
 import { AdSlot } from "@/components/monetization/AdSlot";
-import { CONTENT_UPDATED, TOOLS, SITE_URL, VIDORA_PLAYER_APP } from "@/lib/constants";
+import { CONTENT_UPDATED, TOOLS, SITE_URL, VIDOVISTA_APP } from "@/lib/constants";
 import { buildPageMetadata } from "@/lib/seo";
 
 export const metadata = buildPageMetadata({
@@ -274,13 +274,13 @@ export default function HomePage() {
       />
 
       {/* 1. PRIMARY HERO & DOWNLOADER DOCK WITH AMBIENT AURORA MESH */}
-      <section className="relative pt-10 sm:pt-16 pb-4 px-4 sm:px-6 lg:px-8 text-center overflow-hidden">
+      <section className="relative pt-3 sm:pt-6 pb-2 px-4 sm:px-6 lg:px-8 text-center overflow-hidden">
         <div className="ambient-aura-pink" />
         <div className="ambient-aura-orange" />
         <div className="ambient-aura-purple" />
 
-        <div className="relative z-10 max-w-[860px] mx-auto space-y-4">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)]/85 backdrop-blur-md text-[var(--text-secondary)] text-xs font-semibold shadow-xs">
+        <div className="relative z-10 max-w-[860px] mx-auto space-y-2 sm:space-y-3">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)]/85 backdrop-blur-md text-[var(--text-secondary)] text-[11px] sm:text-xs font-semibold shadow-xs">
             <span className="relative flex h-2 w-2">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#10b981] opacity-75"></span>
               <span className="relative inline-flex rounded-full h-2 w-2 bg-[#10b981]"></span>
@@ -292,18 +292,18 @@ export default function HomePage() {
             <span>Zero Login</span>
           </div>
 
-          <h1 className="text-4xl sm:text-6xl font-extrabold tracking-tight text-[var(--text-primary)] leading-[1.12]">
+          <h1 className="text-2xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-[var(--text-primary)] leading-[1.12]">
             Download Instagram{" "}
             <span className="gradient-text-insta">Videos, Reels</span> &amp; Photos
           </h1>
 
-          <p className="text-base sm:text-lg text-[var(--text-secondary)] max-w-2xl mx-auto leading-relaxed">
-            IgWorld is a free, no-login Instagram downloader that saves public Reels, videos, photos, carousels, stories, highlights, and profile pictures directly in your browser. Paste any link—including new <code className="px-1 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--text-primary)] text-sm">instagram.com/share/</code> copy links—and save the original MP4 or JPG file. Private accounts are not supported.
+          <p className="text-xs sm:text-base text-[var(--text-secondary)] max-w-2xl mx-auto leading-snug sm:leading-relaxed">
+            Paste any public Instagram link—including <code className="px-1 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--text-primary)] text-[11px] sm:text-xs">instagram.com/share/</code> links—to save MP4 videos or JPG photos without login.
           </p>
         </div>
 
         {/* Downloader Dock */}
-        <div className="relative z-10 mt-8 sm:mt-10">
+        <div className="relative z-10 mt-4 sm:mt-5">
           <DownloaderForm
             toolType="reels"
             showTabs={true}
@@ -618,7 +618,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* 6B. COMPANION ANDROID PLAYER PROMO (VIDORA PLAYER) */}
+      {/* 6B. COMPANION ANDROID PLAYER PROMO (VIDOVISTA) */}
       <section className="max-w-[920px] mx-auto px-4">
         <div className="colorful-card p-5 sm:p-8 grid grid-cols-1 md:grid-cols-12 items-center gap-6 border border-[#e1306c]/25 bg-gradient-to-br from-[#833ab4]/5 via-[#e1306c]/5 to-[#f77737]/5">
           <div className="md:col-span-6 space-y-3">
@@ -626,14 +626,14 @@ export default function HomePage() {
               <span>Recommended Companion App for Android</span>
             </div>
             <h2 className="text-xl sm:text-2xl font-extrabold text-[var(--text-primary)] tracking-tight">
-              Watch Your Downloaded Reels Offline with {VIDORA_PLAYER_APP.name}
+              Watch Your Downloaded Reels Offline with {VIDOVISTA_APP.name}
             </h2>
             <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
-              Saved MP4 Reels, Stories, and IGTV videos using IgWorld? Play and organize your offline video library smoothly on Android with {VIDORA_PLAYER_APP.name} on Google Play.
+              Saved MP4 Reels, Stories, and IGTV videos using IgWorld? Play and organize your offline video library smoothly on Android with {VIDOVISTA_APP.name} on Google Play.
             </p>
             <div className="pt-1">
               <a
-                href={VIDORA_PLAYER_APP.playStoreUrl}
+                href={VIDOVISTA_APP.playStoreUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="w-full sm:w-auto px-5 py-3 rounded-xl btn-gradient-insta font-semibold text-sm inline-flex items-center justify-center gap-2 select-none"
@@ -646,15 +646,15 @@ export default function HomePage() {
           </div>
 
           <a
-            href={VIDORA_PLAYER_APP.playStoreUrl}
+            href={VIDOVISTA_APP.playStoreUrl}
             target="_blank"
             rel="noopener noreferrer"
             className="md:col-span-6 block rounded-2xl overflow-hidden border border-[var(--border-subtle)] shadow-md hover:shadow-xl transition-shadow"
-            aria-label="Get Vidora Player on Google Play"
+            aria-label={`Get ${VIDOVISTA_APP.name} on Google Play`}
           >
             <Image
-              src="/vidora-promo.svg"
-              alt="Vidora Player — Watch saved Instagram Reels and MP4 videos offline on Android"
+              src="/vidovista-promo.svg"
+              alt={`${VIDOVISTA_APP.name} — Watch saved Instagram Reels and MP4 videos offline on Android`}
               width={1200}
               height={720}
               unoptimized

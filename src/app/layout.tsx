@@ -2,8 +2,8 @@ import Script from "next/script";
 import type { Metadata, Viewport } from "next";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
-import { VidoraPromoBar } from "@/components/layout/VidoraPromoBar";
-import { VidoraFlashCard } from "@/components/layout/VidoraFlashCard";
+import { VidoVistaPromoBar } from "@/components/layout/VidoVistaPromoBar";
+import { VidoVistaPromoModal } from "@/components/layout/VidoVistaPromoModal";
 import { StructuredData } from "@/components/seo/StructuredData";
 import { SITE_URL } from "@/lib/constants";
 import "./globals.css";
@@ -175,11 +175,11 @@ export default function RootLayout({
           description="Free online Instagram downloader for Reels, Stories, Carousels, Photos, and Videos in HD."
           url={SITE_URL}
         />
-        <VidoraPromoBar />
+        <VidoVistaPromoBar />
         <Navbar />
         <main className="flex-1">{children}</main>
         <Footer />
-        <VidoraFlashCard />
+        <VidoVistaPromoModal />
       </body>
     </html>
   );
