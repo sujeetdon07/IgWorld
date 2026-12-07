@@ -78,6 +78,7 @@ export function Navbar() {
             alt="IgWorld"
             width={126}
             height={42}
+            sizes="126px"
             priority
             className="h-8 sm:h-9 w-auto object-contain transition-transform duration-200 group-hover:scale-105"
           />
