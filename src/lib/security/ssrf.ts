@@ -227,12 +227,24 @@ export async function validateSafeInstagramUrl(rawUrl: string): Promise<SsrfVali
     return { isValid: false, error: "URL length exceeds maximum limit." };
   }
 
-  // Support direct username or @username inputs (e.g. "@cristiano" or "cristiano")
+  // Support direct username, @username, and protocol-less instagram links (including dotted usernames like @cristiano.ronaldo)
   if (!trimmed.startsWith("http://") && !trimmed.startsWith("https://")) {
-    const directUserMatch = trimmed.match(/^@?([a-zA-Z0-9_.-]{1,30})$/);
-    if (directUserMatch && !trimmed.includes("/") && !trimmed.includes(".")) {
+    const bareHandleMatch = trimmed.match(/^@([a-zA-Z0-9_.-]{1,30})$/);
+    const directUserMatch = trimmed.match(/^([a-zA-Z0-9_.-]{1,30})$/);
+    const looksLikeExternalHost =
+      /^\d+(?:\.\d+)+$/.test(trimmed) ||
+      trimmed.startsWith(".") ||
+      trimmed.endsWith(".") ||
+      trimmed.includes("..") ||
+      /\.(?:com|net|org|io|co|uk|in|us|de|fr|jp|ru|cn|app|dev|ai|xyz|info|biz|me|tv|gg|ly|gl|to|cc|sh|local|internal|arpa|lan|onion)$/i.test(
+        trimmed
+      );
+
+    if (bareHandleMatch && !trimmed.includes("/")) {
+      trimmed = `https://www.instagram.com/${bareHandleMatch[1]}/`;
+    } else if (directUserMatch && !trimmed.includes("/") && !looksLikeExternalHost) {
       trimmed = `https://www.instagram.com/${directUserMatch[1]}/`;
-    } else if (trimmed.startsWith("instagram.com/") || trimmed.startsWith("www.instagram.com/")) {
+    } else if (/^(?:www\.|m\.)?(?:instagram\.com|instagr\.am)(?:\/|$)/i.test(trimmed)) {
       trimmed = `https://${trimmed}`;
     }
   }

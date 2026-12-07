@@ -111,7 +111,6 @@ export function ResultCard({ data, onReset }: ResultCardProps) {
               alt={cleanUsername}
               decoding="async"
               referrerPolicy="no-referrer"
-              crossOrigin="anonymous"
               onError={handleAvatarError}
               className="w-10 h-10 rounded-full object-cover border border-[var(--border-subtle)] bg-[var(--bg-subtle)] shrink-0"
             />
@@ -245,8 +244,6 @@ export function ResultCard({ data, onReset }: ResultCardProps) {
                         ? `instagram_highlight_${data.shortcode}_photo.jpg`
                         : `instagram_${data.shortcode}_photo.jpg`
                   }
-                  target="_blank"
-                  rel="noopener noreferrer"
                   className="w-full sm:w-auto px-4 py-2.5 sm:py-3 rounded-xl bg-[var(--bg-surface-secondary)] hover:bg-[var(--bg-subtle-hover)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] font-medium text-xs sm:text-sm flex items-center justify-center gap-2 border border-[var(--border-subtle)] transition-all text-center cursor-pointer"
                   title="Download still photo stream without audio container"
                 >
@@ -320,7 +317,6 @@ export function ResultCard({ data, onReset }: ResultCardProps) {
                   alt={`Original profile photo of @${cleanUsername}`}
                   decoding="async"
                   referrerPolicy="no-referrer"
-                  crossOrigin="anonymous"
                   onLoad={() => setIsImgLoading(false)}
                   onError={handleImageError}
                   className="max-h-[440px] w-auto aspect-square object-contain rounded-lg border border-[var(--border-subtle)] transition-all duration-200"
@@ -331,7 +327,6 @@ export function ResultCard({ data, onReset }: ResultCardProps) {
                   alt={`Circle profile avatar of @${cleanUsername}`}
                   decoding="async"
                   referrerPolicy="no-referrer"
-                  crossOrigin="anonymous"
                   onLoad={() => setIsImgLoading(false)}
                   onError={handleImageError}
                   className="w-44 h-44 sm:w-56 sm:h-56 rounded-full object-cover border-2 border-[var(--border-hover)] shadow-sm transition-all duration-200"
@@ -343,7 +338,6 @@ export function ResultCard({ data, onReset }: ResultCardProps) {
                 alt="Instagram media content preview"
                 decoding="async"
                 referrerPolicy="no-referrer"
-                crossOrigin="anonymous"
                 onLoad={() => setIsImgLoading(false)}
                 onError={handleImageError}
                 className="w-full max-h-[460px] object-contain rounded-lg transition-all duration-200"
@@ -394,14 +388,12 @@ export function ResultCard({ data, onReset }: ResultCardProps) {
               <a
                 href={downloadUrl}
                 download={downloadFilename}
-                target="_blank"
-                rel="noopener noreferrer"
                 className="w-full sm:w-auto px-5 sm:px-6 py-2.5 sm:py-3 rounded-xl btn-gradient-insta font-semibold text-sm sm:text-base flex items-center justify-center gap-2 text-center cursor-pointer btn-tactile select-none"
               >
                 <ArrowDownToLine className="w-4 h-4 stroke-[2]" />
                 <span>
                   {data.type === "profile"
-                    ? `Save HD (${primaryMedia.width || 1080}×${primaryMedia.height || 1080})`
+                    ? `${(primaryMedia.width || 0) >= 640 ? "Save HD" : "Save Photo"} (${primaryMedia.width || 150}×${primaryMedia.height || 150})`
                     : data.type === "story"
                       ? "Download Story Photo"
                       : data.type === "highlights"
@@ -416,10 +408,10 @@ export function ResultCard({ data, onReset }: ResultCardProps) {
                   target="_blank"
                   rel="noopener noreferrer"
                   className="w-full sm:w-auto px-3.5 py-2.5 sm:py-3 rounded-xl bg-[var(--bg-surface-secondary)] hover:bg-[var(--bg-subtle-hover)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 border border-[var(--border-subtle)] transition-colors"
-                  title="Open full resolution in a new tab"
+                  title="Open full size image in a new tab"
                 >
                   <ExternalLink className="w-3.5 h-3.5 stroke-[1.8]" />
-                  <span>Open HD</span>
+                  <span>{(primaryMedia.width || 0) >= 640 ? "Open HD" : "Open Full"}</span>
                 </a>
               )}
             </div>

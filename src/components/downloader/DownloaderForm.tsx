@@ -95,21 +95,31 @@ function extractAccountUsername(inputUrl: string): string | null {
     return null;
   }
 
-  // Direct @handle
+  // Direct @handle (including dotted usernames like @cristiano.ronaldo)
   if (lower.startsWith("@")) {
     const handle = lower.slice(1).trim();
     if (/^[a-zA-Z0-9_.-]{1,30}$/.test(handle)) return handle;
   }
 
-  // Profile URL pattern: instagram.com/username
-  const match = lower.match(/(?:https?:\/\/)?(?:www\.)?instagram\.com\/([a-zA-Z0-9_.-]{1,30})\/?(?:[?#].*)?$/);
+  // Profile URL pattern: instagram.com/username or m.instagram.com/@username (including profile tabs)
+  const match = lower.match(
+    /(?:https?:\/\/)?(?:www\.|m\.)?(?:instagram\.com|instagr\.am)\/@?([a-zA-Z0-9_.-]{1,30})(?:\/(?:reels|tagged|saved|channel))?\/?(?:[?#].*)?$/
+  );
   if (match) {
     const candidate = match[1];
     if (!SYSTEM_KEYWORDS.has(candidate)) return candidate;
   }
 
-  // Bare username pattern (no slashes, spaces, or dots)
-  if (/^[a-zA-Z0-9_.-]{1,30}$/.test(trimmed) && !trimmed.includes("/") && !trimmed.includes(".")) {
+  // Bare username pattern (supports dotted handles while excluding plain domain names/IPs)
+  const looksLikeExternalHost =
+    /^\d+(?:\.\d+)+$/.test(trimmed) ||
+    trimmed.startsWith(".") ||
+    trimmed.endsWith(".") ||
+    trimmed.includes("..") ||
+    /\.(?:com|net|org|io|co|uk|in|us|de|fr|jp|ru|cn|app|dev|ai|xyz|info|biz|me|tv|gg|ly|gl|to|cc|sh|local|internal|arpa|lan|onion)$/i.test(
+      trimmed
+    );
+  if (/^[a-zA-Z0-9_.-]{1,30}$/.test(trimmed) && !trimmed.includes("/") && !looksLikeExternalHost) {
     if (!SYSTEM_KEYWORDS.has(lower)) return trimmed;
   }
 

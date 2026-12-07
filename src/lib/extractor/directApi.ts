@@ -1,4 +1,6 @@
 import { ExtractedMediaData, MediaItem } from "../types/api";
+import { getBrowserClient } from "./browserClient";
+import { decodeHtmlEntities } from "./htmlDecoder";
 
 const SESSION_USER_AGENT =
   "Instagram 219.0.0.12.117 Android (29/10; 480dpi; 1080x2137; samsung; SM-G973F; beyond1; exynos9820; en_US; 340369965)";
@@ -318,20 +320,453 @@ export async function fetchReelsMedia(
   return data?.reels || null;
 }
 
+function decodeEscapedUrl(raw: string): string {
+  try {
+    return (JSON.parse(`"${raw.replace(/"/g, '\\"')}"`) as string)
+      .replace(/&amp;/g, "&")
+      .trim();
+  } catch {
+    return raw
+      .replace(/\\u([0-9a-fA-F]{4})/g, (_, hex) =>
+        String.fromCharCode(parseInt(hex, 16))
+      )
+      .replace(/&amp;/g, "&")
+      .replace(/\\\//g, "/")
+      .trim();
+  }
+}
+
+function extractJsonObjectAfterKey(html: string, keyPattern: string): Record<string, unknown> | null {
+  const idx = html.indexOf(keyPattern);
+  if (idx === -1) return null;
+
+  const start = html.indexOf("{", idx + keyPattern.length - 1);
+  if (start === -1) return null;
+
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+  const maxEnd = Math.min(html.length, start + 32000);
+
+  for (let i = start; i < maxEnd; i++) {
+    const ch = html[i];
+    if (escaped) {
+      escaped = false;
+      continue;
+    }
+    if (ch === "\\" && inString) {
+      escaped = true;
+      continue;
+    }
+    if (ch === '"') {
+      inString = !inString;
+      continue;
+    }
+    if (inString) continue;
+    if (ch === "{") depth++;
+    else if (ch === "}") {
+      depth--;
+      if (depth === 0) {
+        try {
+          return JSON.parse(html.slice(start, i + 1)) as Record<string, unknown>;
+        } catch {
+          return null;
+        }
+      }
+    }
+  }
+  return null;
+}
+
+async function fetchProfileHtmlWithBrowser(username: string, timeoutMs = 5500): Promise<string | null> {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const client = getBrowserClient();
+    const res = await client.fetch(`https://www.instagram.com/${encodeURIComponent(username)}/`, {
+      signal: controller.signal,
+      headers: {
+        Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Accept-Language": "en-US,en;q=0.9",
+      },
+    });
+    if (!res.ok) return null;
+    return await res.text();
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
+export function parseUserFromProfileHtml(
+  html: string,
+  username: string
+): (InstagramRawItem["user"] & { biography?: string }) | null {
+  if (!html) return null;
+
+  const xigUser = extractJsonObjectAfterKey(html, '"xig_user_by_username":{');
+  const hdObj = xigUser?.hd_profile_pic_url_info as { url?: string; width?: number; height?: number } | undefined;
+  const xigPic = typeof xigUser?.profile_pic_url === "string" ? xigUser.profile_pic_url : undefined;
+  const xigPicHd = typeof xigUser?.profile_pic_url_hd === "string" ? xigUser.profile_pic_url_hd : undefined;
+
+  if (xigUser && (hdObj?.url || xigPicHd || xigPic)) {
+    return {
+      id: typeof xigUser.pk === "string" ? xigUser.pk : typeof xigUser.id === "string" ? xigUser.id : undefined,
+      pk: typeof xigUser.pk === "string" ? xigUser.pk : undefined,
+      username: typeof xigUser.username === "string" ? xigUser.username : username,
+      full_name: typeof xigUser.full_name === "string" ? xigUser.full_name : undefined,
+      biography: typeof xigUser.biography === "string" ? xigUser.biography : undefined,
+      profile_pic_url: xigPic ? decodeEscapedUrl(xigPic) : undefined,
+      profile_pic_url_hd: xigPicHd ? decodeEscapedUrl(xigPicHd) : hdObj?.url ? decodeEscapedUrl(hdObj.url) : undefined,
+      hd_profile_pic_url_info: hdObj?.url ? { ...hdObj, url: decodeEscapedUrl(hdObj.url) } : undefined,
+      is_private: Boolean(xigUser.is_private),
+      is_verified: Boolean(xigUser.is_verified),
+    };
+  }
+
+  const headEnd = html.indexOf("</head>");
+  const headHtml = headEnd !== -1 ? html.slice(0, headEnd + 7) : html;
+
+  const hdObjMatch = html.match(/"hd_profile_pic_url_info"\s*:\s*\{\s*"url"\s*:\s*"([^"]+)"/);
+  const hdStrMatch = html.match(/"profile_pic_url_hd"\s*:\s*"([^"]+)"/);
+  const picMatch = html.match(/"profile_pic_url"\s*:\s*"([^"]+)"/);
+  const ogImageMatch =
+    headHtml.match(/<meta\s+property=["']og:image["']\s+content=["']([^"']+)["']/i) ||
+    headHtml.match(/<meta\s+content=["']([^"']+)["']\s+property=["']og:image["']/i);
+
+  const hdUrl = hdObjMatch?.[1]
+    ? decodeEscapedUrl(hdObjMatch[1])
+    : hdStrMatch?.[1]
+      ? decodeEscapedUrl(hdStrMatch[1])
+      : undefined;
+  const standardUrl = picMatch?.[1]
+    ? decodeEscapedUrl(picMatch[1])
+    : ogImageMatch?.[1]
+      ? decodeEscapedUrl(ogImageMatch[1])
+      : undefined;
+
+  if (!hdUrl && !standardUrl) return null;
+
+  const pkMatch =
+    html.match(/"user_id"\s*:\s*"(\d+)"/) ||
+    html.match(/"pk"\s*:\s*"(\d+)"/) ||
+    html.match(/"profilePage_(\d+)"/) ||
+    html.match(/"id"\s*:\s*"(\d+)"/);
+  const isPrivateMatch = html.match(/"is_private"\s*:\s*(true|false)/);
+  const fullNameMatch = html.match(/"full_name"\s*:\s*"([^"]+)"/);
+  const isVerifiedMatch = html.match(/"is_verified"\s*:\s*(true|false)/);
+  const ogTitleMatch = headHtml.match(/<meta\s+property=["']og:title["']\s+content=["']([^"']+)["']/i);
+  const ogDescMatch = headHtml.match(/<meta\s+property=["']og:description["']\s+content=["']([^"']+)["']/i);
+
+  const rawFullName = fullNameMatch?.[1]
+    ? decodeEscapedUrl(fullNameMatch[1])
+    : ogTitleMatch?.[1]
+      ? decodeHtmlEntities(ogTitleMatch[1].split("•")[0].split("(")[0].trim())
+      : undefined;
+
+  return {
+    id: pkMatch?.[1],
+    pk: pkMatch?.[1],
+    username,
+    full_name: rawFullName?.replace(/^[@"“”]+/, "").replace(/["“”]+$/, "").trim(),
+    biography: ogDescMatch?.[1] ? decodeHtmlEntities(ogDescMatch[1]) : undefined,
+    profile_pic_url: standardUrl,
+    profile_pic_url_hd: hdUrl,
+    hd_profile_pic_url_info: hdUrl ? { url: hdUrl, width: 1080, height: 1080 } : undefined,
+    is_private: isPrivateMatch?.[1] === "true",
+    is_verified: isVerifiedMatch?.[1] === "true",
+  };
+}
+
+const PROFILE_PAGE_CONTENT_QUERY = "PolarisProfilePageContentQuery";
+const DEFAULT_PROFILE_DOC_ID = "29367295022924226";
+
+interface LoggedInWebContext {
+  uid: string;
+  cookie: string;
+  csrf: string;
+  dtsg: string;
+  lsd: string;
+  expiresAt: number;
+}
+
+const loggedInContextCache = new Map<string, LoggedInWebContext>();
+let activeProfileDocId = DEFAULT_PROFILE_DOC_ID;
+
+function mergeCookieStrings(existing: string, setCookies: string[]): string {
+  const jar = new Map<string, string>();
+  for (const part of existing.split(";").map((s) => s.trim()).filter(Boolean)) {
+    const eq = part.indexOf("=");
+    if (eq > 0) jar.set(part.slice(0, eq), part.slice(eq + 1));
+  }
+  for (const raw of setCookies) {
+    const pair = raw.split(";")[0];
+    const eq = pair.indexOf("=");
+    if (eq > 0) jar.set(pair.slice(0, eq).trim(), pair.slice(eq + 1).trim());
+  }
+  return [...jar.entries()].map(([k, v]) => `${k}=${v}`).join("; ");
+}
+
+function extractUidFromSession(sessionToken: string): string {
+  try {
+    return decodeURIComponent(sessionToken).match(/^(\d+):/)?.[1] || "";
+  } catch {
+    return sessionToken.match(/^(\d+):/)?.[1] || "";
+  }
+}
+
+async function resolveLoggedInContextAndUserId(
+  cleanUser: string,
+  sessionToken: string,
+  timeoutMs = 5000
+): Promise<{ ctx: LoggedInWebContext | null; userId: string | null; html: string | null }> {
+  const uid = extractUidFromSession(sessionToken);
+  const baseCookie = uid ? `sessionid=${sessionToken}; ds_user_id=${uid}` : `sessionid=${sessionToken}`;
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+
+  try {
+    const client = getBrowserClient();
+    const res = await client.fetch(`https://www.instagram.com/${encodeURIComponent(cleanUser)}/`, {
+      signal: controller.signal,
+      headers: {
+        Cookie: baseCookie,
+        Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Accept-Language": "en-US,en;q=0.9",
+      },
+    });
+    if (!res.ok) return { ctx: null, userId: null, html: null };
+
+    const setCookies = typeof res.headers.getSetCookie === "function" ? res.headers.getSetCookie() : [];
+    let cookie = mergeCookieStrings(baseCookie, setCookies);
+    const html = await res.text();
+
+    const userId =
+      html.match(/"profilePage_(\d+)"/)?.[1] ||
+      html.match(/"profile_id":"(\d+)"/)?.[1] ||
+      html.match(/"props":\{[^}]{0,300}"id":"(\d+)"/)?.[1] ||
+      parseUserFromProfileHtml(html, cleanUser)?.pk?.toString() ||
+      null;
+
+    if (html.includes("not-logged-in")) {
+      return { ctx: null, userId, html };
+    }
+
+    const csrf =
+      cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/)?.[1] ||
+      html.match(/"csrf_token":"([^"]+)"/)?.[1] ||
+      "";
+    if (csrf && !cookie.includes("csrftoken=")) {
+      cookie = `${cookie}; csrftoken=${csrf}`;
+    }
+    const dtsg = html.match(/"DTSGInitData",\[\],\{"token":"([^"]+)"/)?.[1] || "";
+    const lsd = html.match(/"LSD",\[\],\{"token":"([^"]+)"/)?.[1] || "";
+
+    if (!dtsg || !csrf) {
+      return { ctx: null, userId, html };
+    }
+
+    const ctx: LoggedInWebContext = {
+      uid: uid || "0",
+      cookie,
+      csrf,
+      dtsg,
+      lsd,
+      expiresAt: Date.now() + 8 * 60_000,
+    };
+    loggedInContextCache.set(sessionToken, ctx);
+    return { ctx, userId, html };
+  } catch {
+    return { ctx: null, userId: null, html: null };
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
+async function discoverProfilePageDocIdFromHtml(html: string): Promise<string | null> {
+  const urls = [
+    ...new Set(
+      [
+        ...html.matchAll(
+          /https:\\?\/\\?\/static\.cdninstagram\.com\\?\/rsrc\.php[^"'\s<>]+\.js(?:\?[^"'\s<>]*)?/g
+        ),
+      ].map((m) => m[0].replace(/\\\//g, "/").replace(/&amp;/g, "&"))
+    ),
+  ];
+
+  // Prioritize English localization / bootloader bundles where Relay operation IDs live
+  const prioritized = urls.filter((u) => u.includes("/l/en_US") || u.includes("xm4pr") || u.includes("FdYTq"));
+  const candidates = (prioritized.length > 0 ? prioritized : urls).slice(0, 60);
+
+  let foundId: string | null = null;
+  for (let i = 0; i < candidates.length && !foundId; i += 20) {
+    await Promise.all(
+      candidates.slice(i, i + 20).map(async (u) => {
+        if (foundId) return;
+        const controller = new AbortController();
+        const tid = setTimeout(() => controller.abort(), 3000);
+        try {
+          const res = await fetch(u, { signal: controller.signal });
+          if (!res.ok) return;
+          const js = await res.text();
+          const m = js.match(/PolarisProfilePageContentQuery_instagramRelayOperation[^\n]{0,160}exports="(\d+)"/);
+          if (m?.[1]) foundId = m[1];
+        } catch {
+          // Ignore bundle fetch errors
+        } finally {
+          clearTimeout(tid);
+        }
+      })
+    );
+  }
+  return foundId;
+}
+
+async function queryPolarisProfileGraphql(
+  ctx: LoggedInWebContext,
+  userId: string,
+  cleanUser: string,
+  docId: string,
+  timeoutMs = 4500
+): Promise<{ user: (InstagramRawItem["user"] & { biography?: string }) | null; docNotFound?: boolean }> {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+
+  const variables = {
+    enable_integrity_filters: true,
+    id: userId,
+    render_surface: "PROFILE",
+    __relay_internal__pv__PolarisCannesGuardianExperienceEnabledrelayprovider: false,
+    __relay_internal__pv__PolarisCASB976ProfileEnabledrelayprovider: false,
+    __relay_internal__pv__PolarisProfileInformTreatmentBannerEnabledrelayprovider: false,
+    __relay_internal__pv__PolarisWebSchoolsEnabledrelayprovider: false,
+    __relay_internal__pv__PolarisProfileRingsGradientEnabledrelayprovider: false,
+    __relay_internal__pv__PolarisDSA16EntrypointEnabledrelayprovider: false,
+    __relay_internal__pv__PolarisRepostsConsumptionEnabledrelayprovider: false,
+    __relay_internal__pv__PolarisShortDramaEnabledrelayprovider: false,
+  };
+
+  try {
+    const client = getBrowserClient();
+    const res = await client.fetch("https://www.instagram.com/api/graphql", {
+      method: "POST",
+      signal: controller.signal,
+      headers: {
+        Cookie: ctx.cookie,
+        "X-CSRFToken": ctx.csrf,
+        "X-FB-LSD": ctx.lsd,
+        "X-IG-App-ID": "936619743392459",
+        "X-FB-Friendly-Name": PROFILE_PAGE_CONTENT_QUERY,
+        "Content-Type": "application/x-www-form-urlencoded",
+        Origin: "https://www.instagram.com",
+        Referer: `https://www.instagram.com/${encodeURIComponent(cleanUser)}/`,
+      },
+      body: new URLSearchParams({
+        av: ctx.uid,
+        __user: "0",
+        __a: "1",
+        fb_dtsg: ctx.dtsg,
+        lsd: ctx.lsd,
+        fb_api_caller_class: "RelayModern",
+        fb_api_req_friendly_name: PROFILE_PAGE_CONTENT_QUERY,
+        variables: JSON.stringify(variables),
+        server_timestamps: "true",
+        doc_id: docId,
+      }).toString(),
+    });
+
+    if (!res.ok) return { user: null };
+    const text = await res.text();
+    const parsed = JSON.parse(text) as {
+      data?: { user?: InstagramRawItem["user"] & { biography?: string } };
+      errors?: Array<{ message?: string }>;
+    };
+
+    const errMsg = parsed?.errors?.[0]?.message || "";
+    if (errMsg.includes("was not found") || errMsg.includes("missing_required_variable_value")) {
+      return { user: null, docNotFound: true };
+    }
+
+    const u = parsed?.data?.user;
+    if (!u || (!u.hd_profile_pic_url_info?.url && !u.profile_pic_url && !u.profile_pic_url_hd)) {
+      return { user: null };
+    }
+
+    return {
+      user: {
+        id: u.pk || u.id || userId,
+        pk: u.pk || u.id || userId,
+        username: u.username || cleanUser,
+        full_name: u.full_name,
+        biography: u.biography,
+        profile_pic_url: u.profile_pic_url,
+        profile_pic_url_hd: u.profile_pic_url_hd || u.hd_profile_pic_url_info?.url,
+        hd_profile_pic_url_info: u.hd_profile_pic_url_info,
+        hd_profile_pic_versions: u.hd_profile_pic_versions,
+        is_verified: u.is_verified,
+        is_private: u.is_private,
+      },
+    };
+  } catch {
+    return { user: null };
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
 /**
  * Resolves an Instagram username to full user details including 1080x1080 HD profile picture
- * using Instagram's mobile info API with session headers.
+ * using Instagram's authenticated web GraphQL query and mobile API fallbacks.
  */
 export async function fetchUserInfo(
   username: string,
   sessionOverride?: string | null
-): Promise<InstagramRawItem["user"] | null> {
+): Promise<(InstagramRawItem["user"] & { biography?: string }) | null> {
   const headers = getInstagramSessionHeaders(sessionOverride);
   if (!headers) return null;
 
   const cleanUser = username.replace(/^[@"“”]+/, "").replace(/["“”]+$/, "").trim();
+  const sessionToken = headers.Cookie.match(/sessionid=([^;]+)/)?.[1]?.trim() || "";
 
-  // 1. Try web_profile_info first with session headers (most direct and complete)
+  let userId: string | null = null;
+  let parsedFromHtml: (InstagramRawItem["user"] & { biography?: string }) | null = null;
+  let ctx: LoggedInWebContext | null = null;
+  let html: string | null = null;
+
+  const cachedCtx = sessionToken ? loggedInContextCache.get(sessionToken) : undefined;
+  if (cachedCtx && cachedCtx.expiresAt > Date.now()) {
+    ctx = cachedCtx;
+    html = await fetchProfileHtmlWithBrowser(cleanUser, 4500);
+    parsedFromHtml = html ? parseUserFromProfileHtml(html, cleanUser) : null;
+    userId = parsedFromHtml?.pk?.toString() || parsedFromHtml?.id?.toString() || null;
+  } else if (sessionToken) {
+    const resolved = await resolveLoggedInContextAndUserId(cleanUser, sessionToken, 5000);
+    ctx = resolved.ctx;
+    userId = resolved.userId;
+    html = resolved.html;
+    if (html) parsedFromHtml = parseUserFromProfileHtml(html, cleanUser);
+  }
+
+  // 1. Authenticated Web GraphQL (PolarisProfilePageContentQuery -> full 1080x1080 hd_profile_pic_url_info)
+  if (ctx && userId) {
+    const gqlRes = await queryPolarisProfileGraphql(ctx, userId, cleanUser, activeProfileDocId);
+    if (gqlRes.user) return gqlRes.user;
+
+    if (gqlRes.docNotFound) {
+      const freshHtml = html || (await resolveLoggedInContextAndUserId(cleanUser, sessionToken, 4500)).html;
+      if (freshHtml) {
+        const discoveredId = await discoverProfilePageDocIdFromHtml(freshHtml);
+        if (discoveredId && discoveredId !== activeProfileDocId) {
+          activeProfileDocId = discoveredId;
+          const retryRes = await queryPolarisProfileGraphql(ctx, userId, cleanUser, discoveredId);
+          if (retryRes.user) return retryRes.user;
+        }
+      }
+    }
+  }
+
+  // 2. Fallback: web_profile_info with session headers
   const webData = await fetchJsonWithTimeout<{ data?: { user?: InstagramRawItem["user"] } }>(
     `https://www.instagram.com/api/v1/users/web_profile_info/?username=${encodeURIComponent(cleanUser)}`,
     {
@@ -342,50 +777,17 @@ export async function fetchUserInfo(
         Referer: `https://www.instagram.com/${cleanUser}/`,
       },
     },
-    7000
+    3000
   );
   const webUser = webData?.data?.user;
   if (webUser && (webUser.id || webUser.pk)) return webUser;
 
-  // 2. Resolve user PK / numeric ID
-  let userId: string | null = null;
-  let rawFullName: string | undefined;
-
-  const html = await fetchTextWithTimeout(
-    `https://www.instagram.com/${encodeURIComponent(cleanUser)}/`,
-    {
-      headers: {
-        ...headers,
-        "User-Agent": "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)",
-        Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-      },
-    },
-    6500
-  );
-
-  if (html) {
-    const idMatch =
-      html.match(/"user_id"\s*:\s*"(\d+)"/) ||
-      html.match(/"id"\s*:\s*"(\d+)"/) ||
-      html.match(/"pk"\s*:\s*"(\d+)"/) ||
-      html.match(/"profilePage_(\d+)"/);
-
-    if (idMatch) userId = idMatch[1];
-
-    const headEnd = html.indexOf("</head>");
-    const headHtml = headEnd !== -1 ? html.slice(0, headEnd + 7) : html;
-    const nameMatch = headHtml.match(/<meta\s+property=["']og:title["']\s+content=["']([^"']+)["']/i);
-    if (nameMatch) {
-      rawFullName = nameMatch[1].split("•")[0].split("(")[0].trim();
-    }
-  }
-
-  // 3. Query mobile app user info API (/users/{userId}/info/) with session
+  // 3. Fallback: Query mobile app user info API (/users/{userId}/info/) with session
   if (userId) {
     const infoData = await fetchJsonWithTimeout<{ user?: InstagramRawItem["user"] }>(
       `https://i.instagram.com/api/v1/users/${userId}/info/`,
       { headers },
-      7000
+      3000
     );
     const user = infoData?.user;
     if (user) {
@@ -393,7 +795,8 @@ export async function fetchUserInfo(
         id: user.pk || user.id || userId,
         pk: user.pk || user.id || userId,
         username: user.username || cleanUser,
-        full_name: user.full_name || rawFullName,
+        full_name: user.full_name || parsedFromHtml?.full_name,
+        biography: parsedFromHtml?.biography,
         profile_pic_url: user.profile_pic_url,
         profile_pic_url_hd: user.hd_profile_pic_url_info?.url,
         hd_profile_pic_url_info: user.hd_profile_pic_url_info,
@@ -431,112 +834,35 @@ const MOBILE_APP_HEADERS: Record<string, string> = {
 };
 
 /**
- * Resolves an Instagram username to user details WITHOUT any session cookie.
- * Uses Instagram's web profile info endpoint with browser-like headers.
+ * Resolves an Instagram username to public user details WITHOUT a session cookie.
+ * Uses Chrome-TLS SSR extraction first (~500ms) with crawler fallback.
  */
 export async function fetchUserInfoAnonymous(
   username: string
-): Promise<InstagramRawItem["user"] | null> {
-  // Strategy 1 & 2: Race web profile info API and i.instagram.com mobile API
-  const raceController = new AbortController();
-  try {
-    const winner = await Promise.any([
-      fetchJsonWithTimeout<{ data?: { user?: InstagramRawItem["user"] } }>(
-        `https://www.instagram.com/api/v1/users/web_profile_info/?username=${encodeURIComponent(username)}`,
-        {
-          headers: {
-            ...ANONYMOUS_BROWSER_HEADERS,
-            Referer: `https://www.instagram.com/${username}/`,
-          },
-        },
-        7000,
-        raceController.signal
-      ).then((d) => {
-        const u = d?.data?.user;
-        if (u && (u.id || u.pk)) return u;
-        throw new Error("NO_USER");
-      }),
-      fetchJsonWithTimeout<{ data?: { user?: InstagramRawItem["user"] } }>(
-        `https://i.instagram.com/api/v1/users/web_profile_info/?username=${encodeURIComponent(username)}`,
-        { headers: MOBILE_APP_HEADERS },
-        7000,
-        raceController.signal
-      ).then((d) => {
-        const u = d?.data?.user;
-        if (u && (u.id || u.pk)) return u;
-        throw new Error("NO_USER");
-      }),
-    ]);
-    raceController.abort();
-    return winner;
-  } catch {
-    raceController.abort();
+): Promise<(InstagramRawItem["user"] & { biography?: string }) | null> {
+  const cleanUser = username.replace(/^[@"“”]+/, "").replace(/["“”]+$/, "").trim();
+
+  // Primary: Chrome-TLS SSR page (embeds xig_user_by_username & og:image in ~500ms)
+  const ssrHtml = await fetchProfileHtmlWithBrowser(cleanUser, 5500);
+  const ssrUser = ssrHtml ? parseUserFromProfileHtml(ssrHtml, cleanUser) : null;
+  if (ssrUser && (ssrUser.hd_profile_pic_url_info?.url || ssrUser.profile_pic_url_hd || ssrUser.profile_pic_url)) {
+    return ssrUser;
   }
 
-  // Strategy 3: Scrape the public profile page using crawler headers for embedded user data
-  const html = await fetchTextWithTimeout(
-    `https://www.instagram.com/${encodeURIComponent(username)}/`,
+  // Fallback: Crawler User-Agent SSR page
+  const crawlerHtml = await fetchTextWithTimeout(
+    `https://www.instagram.com/${encodeURIComponent(cleanUser)}/`,
     {
       headers: {
         "User-Agent": "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)",
         Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
       },
     },
-    7000
+    5500
   );
-
-  if (html) {
-    const pkMatch =
-      html.match(/"user_id"\s*:\s*"(\d+)"/) ||
-      html.match(/"id"\s*:\s*"(\d+)"/) ||
-      html.match(/"pk"\s*:\s*"(\d+)"/) ||
-      html.match(/"profilePage_(\d+)"/) ||
-      html.match(/"owner"\s*:\s*\{\s*"id"\s*:\s*"(\d+)"/) ||
-      html.match(/"logging_page_id"\s*:\s*"profilePage_(\d+)"/);
-
-    if (pkMatch) {
-      const userId = pkMatch[1];
-
-      const infoData = await fetchJsonWithTimeout<{ user?: InstagramRawItem["user"] }>(
-        `https://i.instagram.com/api/v1/users/${userId}/info/`,
-        { headers: MOBILE_APP_HEADERS },
-        6000
-      );
-      const u = infoData?.user;
-      if (u) {
-        return {
-          id: u.pk || userId,
-          pk: u.pk || userId,
-          username: u.username || username,
-          full_name: u.full_name,
-          profile_pic_url: u.profile_pic_url,
-          profile_pic_url_hd: u.hd_profile_pic_url_info?.url,
-          hd_profile_pic_url_info: u.hd_profile_pic_url_info,
-          hd_profile_pic_versions: u.hd_profile_pic_versions,
-          is_private: u.is_private,
-          is_verified: u.is_verified,
-        };
-      }
-
-      const isPrivateMatch = html.match(/"is_private"\s*:\s*(true|false)/);
-      const fullNameMatch = html.match(/"full_name"\s*:\s*"([^"]+)"/);
-      const isVerifiedMatch = html.match(/"is_verified"\s*:\s*(true|false)/);
-      const profilePicMatch = html.match(/"profile_pic_url(?:_hd)?"\s*:\s*"([^"]+)"/);
-
-      return {
-        id: userId,
-        pk: userId,
-        username,
-        full_name: fullNameMatch?.[1]?.replace(/\\u[\dA-Fa-f]{4}/g, (m) =>
-          String.fromCharCode(parseInt(m.slice(2), 16))
-        ),
-        is_private: isPrivateMatch?.[1] === "true",
-        is_verified: isVerifiedMatch?.[1] === "true",
-        profile_pic_url: profilePicMatch?.[1]
-          ?.replace(/\\u0026/g, "&")
-          .replace(/\\\//g, "/"),
-      };
-    }
+  if (crawlerHtml) {
+    const crawlerUser = parseUserFromProfileHtml(crawlerHtml, cleanUser);
+    if (crawlerUser) return crawlerUser;
   }
 
   return null;

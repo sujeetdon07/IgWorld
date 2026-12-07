@@ -70,14 +70,9 @@ export async function extractInstagramMedia(
 
   const cacheKey = parsed.storyId || parsed.highlightId || parsed.shortcode || parsed.username || safeUrl;
 
-  // 3. Check Cache (bypasses stale entries if a profile was cached with low resolution < 1000px)
-  const cachedData = mediaCache.get(cacheKey);
-  const isStaleLowResProfile =
-    cachedData &&
-    cachedData.type === "profile" &&
-    ((cachedData.media[0]?.width || 0) < 1000);
-
-  if (cachedData && !isStaleLowResProfile) {
+  // 3. Check Cache (skip cache only when caller supplies an explicit sessionOverride)
+  const cachedData = !sessionOverride ? mediaCache.get(cacheKey) : null;
+  if (cachedData) {
     return {
       success: true,
       data: cachedData,

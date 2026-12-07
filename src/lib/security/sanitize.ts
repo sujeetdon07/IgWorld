@@ -61,10 +61,26 @@ export function parseInstagramUrl(rawUrl: string): ParsedInstagramUrl {
 
   const trimmed = rawUrl.trim();
 
-  // 0. Direct username or @username handling (e.g. "@cristiano" or "cristiano")
-  const directUserMatch = trimmed.match(/^@?([a-zA-Z0-9_.-]{1,30})$/);
-  if (directUserMatch && !trimmed.includes("/") && !trimmed.includes(".")) {
-    const candidate = directUserMatch[1].toLowerCase();
+  // 0. Direct username or @username handling (supports dots like "@cristiano.ronaldo" or "cristiano.ronaldo")
+  const explicitHandleMatch = trimmed.match(/^@([a-zA-Z0-9_.-]{1,30})$/);
+  const bareUserMatch = trimmed.match(/^([a-zA-Z0-9_.-]{1,30})$/);
+  const looksLikeDomainOrIp =
+    /^\d+(?:\.\d+)+$/.test(trimmed) ||
+    trimmed.startsWith(".") ||
+    trimmed.endsWith(".") ||
+    trimmed.includes("..") ||
+    /\.(?:com|net|org|io|co|uk|in|us|de|fr|jp|ru|cn|app|dev|ai|xyz|info|biz|me|tv|gg|ly|gl|to|cc|sh|local|internal|arpa|lan|onion)$/i.test(
+      trimmed
+    );
+
+  const directCandidate = explicitHandleMatch
+    ? explicitHandleMatch[1]
+    : bareUserMatch && !trimmed.includes("/") && !looksLikeDomainOrIp
+      ? bareUserMatch[1]
+      : null;
+
+  if (directCandidate) {
+    const candidate = directCandidate.toLowerCase();
     const systemKeywords = RESERVED_PATHS;
     if (!systemKeywords.has(candidate)) {
       return {
@@ -187,8 +203,10 @@ export function parseInstagramUrl(rawUrl: string): ParsedInstagramUrl {
     };
   }
 
-  // 6. Profiles: instagram.com/username/ (excluding known system routes)
-  const profileMatch = trimmed.match(/(?:instagram\.com|instagr\.am)\/([A-Za-z0-9_.-]+)\/?(?:[?#].*)?$/i);
+  // 6. Profiles: instagram.com/username/ or instagram.com/@username/ (and profile tabs like /reels/ or /tagged/)
+  const profileMatch = trimmed.match(
+    /(?:instagram\.com|instagr\.am)\/@?([A-Za-z0-9_.-]+)(?:\/(?:reels|tagged|saved|channel))?\/?(?:[?#].*)?$/i
+  );
   if (profileMatch) {
     const candidate = profileMatch[1].toLowerCase();
 
