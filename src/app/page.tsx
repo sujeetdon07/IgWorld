@@ -20,19 +20,19 @@ import {
 import { DownloaderForm } from "@/components/downloader/DownloaderForm";
 import { FaqAccordion } from "@/components/seo/FaqAccordion";
 import { AdSlot } from "@/components/monetization/AdSlot";
-import { TOOLS, SITE_URL } from "@/lib/constants";
+import { CONTENT_UPDATED, TOOLS, SITE_URL } from "@/lib/constants";
 
 export const metadata: Metadata = {
-  title: "IgWorld — Download Instagram Reels, Videos, Stories & Photos in 1080p HD",
+  title: "Instagram Downloader — Save Public Reels, Videos, and Photos",
   description:
-    "Free, fast, and secure Instagram downloader. Save Instagram Reels, Stories, Photos, Carousels, Profile Pictures, and IGTV videos in high resolution with original audio.",
+    "IgWorld downloads public Instagram Reels, videos, photos, carousels, and stories in the browser. Paste a link, including instagram.com/share/ links. No login. Private accounts are not supported.",
   alternates: {
     canonical: "/",
   },
   openGraph: {
-    title: "IgWorld — Download Instagram Reels, Videos, Stories & Photos",
+    title: "Instagram Downloader — Save Public Reels, Videos, and Photos",
     description:
-      "Save high-definition Instagram Reels, Videos, Photos, and Carousels online with zero quality loss and no login required.",
+      "Paste a public Instagram link, including the new share links, and save the MP4 or JPG. No login.",
     url: "/",
     type: "website",
   },
@@ -72,7 +72,12 @@ const HOME_FAQS = [
   {
     question: "Where are downloaded files saved on my device?",
     answer:
-      "Files are saved directly to your default browser download folder (e.g., 'Downloads' on Mac/Windows, or your Photos / Files app on iOS and Android).",
+      "Files are saved to your browser download folder: Downloads on Mac and Windows, or the Files or Photos app on iPhone and Android.",
+  },
+  {
+    question: "Do the new Instagram share links work?",
+    answer:
+      "Yes. Links that look like instagram.com/share/reel/TOKEN or instagram.com/share/TOKEN are redirects. The token is not the post code. IgWorld follows the redirect to the real /reel/ or /p/ page, then downloads the public file.",
   },
 ];
 
@@ -133,7 +138,7 @@ const JSON_LD_DATA = {
         "price": "0",
         "priceCurrency": "USD",
       },
-      "description": "Fast, privacy-focused browser utility to save Instagram Reels, Stories, Photos, and Carousels in full HD quality without sign-up.",
+      "description": "Free browser tool that downloads public Instagram Reels, videos, photos, carousels, and stories. No login. Private accounts are not supported.",
     },
     {
       "@type": "HowTo",
@@ -222,8 +227,8 @@ export default function HomePage() {
           </h1>
 
           {/* Short, practical subtitle */}
-          <p className="text-base sm:text-lg text-[var(--text-secondary)] max-w-xl mx-auto leading-relaxed">
-            Save high-definition Reels, Stories, Photos, and Carousels in native bitrate. Free, ultra-fast, and anonymous.
+          <p className="text-base sm:text-lg text-[var(--text-secondary)] max-w-2xl mx-auto leading-relaxed">
+            IgWorld is a free Instagram downloader. Paste a public Reel, video, photo, carousel, or story link and save the file in your browser. Newer Copy Link addresses that start with instagram.com/share/ are supported. No account is required. Private posts are not downloaded.
           </p>
         </div>
 
@@ -266,6 +271,45 @@ export default function HomePage() {
             </div>
             <span>Direct CDN stream</span>
           </div>
+        </div>
+      </section>
+
+      <section className="max-w-[840px] mx-auto px-4 sm:px-6 space-y-4 text-sm leading-relaxed text-[var(--text-secondary)]">
+        <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--text-primary)]">
+          What can you download from Instagram?
+        </h2>
+        <p>
+          You can save a public Reel as MP4, a photo as JPG, every slide in a carousel, a live story, a highlight, and a profile photo. The file is the one Instagram already published, up to that resolution. IgWorld does not sign in to your account. Updated {CONTENT_UPDATED}. The step-by-step, including the new share-link formats, is on{" "}
+          <Link href="/how-to-download-instagram" className="text-[#e1306c] font-semibold hover:underline">
+            how to download Instagram
+          </Link>
+          .
+        </p>
+        <div className="overflow-x-auto rounded-xl border border-[var(--border-subtle)]">
+          <table className="w-full text-left text-xs sm:text-sm">
+            <caption className="sr-only">What IgWorld downloads</caption>
+            <thead className="bg-[var(--bg-subtle)] text-[var(--text-primary)]">
+              <tr>
+                <th className="px-3 py-2 font-semibold">Format</th>
+                <th className="px-3 py-2 font-semibold">Saved file</th>
+                <th className="px-3 py-2 font-semibold">Login</th>
+              </tr>
+            </thead>
+            <tbody>
+              {[
+                ["Reel or video", "MP4", "Not required"],
+                ["Photo or carousel slide", "JPG", "Not required"],
+                ["Story", "MP4 or JPG, for 24 hours", "Not required"],
+                ["Private account", "Not available", "Not accepted"],
+              ].map(([format, file, login]) => (
+                <tr key={format} className="border-t border-[var(--border-subtle)]">
+                  <td className="px-3 py-2 font-medium text-[var(--text-primary)]">{format}</td>
+                  <td className="px-3 py-2">{file}</td>
+                  <td className="px-3 py-2">{login}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       </section>
 

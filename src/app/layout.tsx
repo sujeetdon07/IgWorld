@@ -23,11 +23,11 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: "IgWorld — Download Instagram Reels, Videos, Stories & Photos in 1080p HD",
+    default: "Instagram Downloader — Save Public Reels, Videos, and Photos",
     template: "%s | IgWorld",
   },
   description:
-    "Free, fast, and secure Instagram downloader. Save Instagram Reels, Stories, Photos, Carousels, Profile Pictures, and IGTV videos in high resolution with original audio.",
+    "Free Instagram downloader for public Reels, videos, photos, carousels, and stories. Paste a link, including instagram.com/share/ links. No login.",
   keywords: [
     "instagram downloader",
     "download instagram reels",
@@ -53,9 +53,9 @@ export const metadata: Metadata = {
     locale: "en_US",
     url: SITE_URL,
     siteName: "IgWorld",
-    title: "IgWorld — Download Instagram Reels, Videos, Stories & Photos",
+    title: "Instagram Downloader — Save Public Reels, Videos, and Photos",
     description:
-      "Save high-definition Instagram Reels, Videos, Photos, and Carousels online with zero quality loss and no login required.",
+      "Paste a public Instagram link, including share links, and save the MP4 or JPG. No login. Private accounts are not supported.",
     images: [
       {
         url: "/logo.png",
@@ -67,8 +67,8 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "IgWorld — Free Instagram Media Downloader",
-    description: "Download Instagram Reels, Stories, Photos, and Videos in full 1080p HD.",
+    title: "Instagram Downloader — Save Public Reels, Videos, and Photos",
+    description: "Paste a public Instagram link and save the MP4 or JPG. No login.",
     images: ["/logo.png"],
   },
   icons: {

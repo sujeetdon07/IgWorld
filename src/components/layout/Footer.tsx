@@ -100,6 +100,11 @@ export function Footer() {
             </h3>
             <ul className="space-y-2 text-xs sm:text-sm">
               <li>
+                <Link href="/how-to-download-instagram" className="hover:text-[var(--text-primary)] transition-colors">
+                  How to Download
+                </Link>
+              </li>
+              <li>
                 <Link href="/contact" className="hover:text-[var(--text-primary)] transition-colors">
                   Contact Support
                 </Link>

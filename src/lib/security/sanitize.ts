@@ -1,4 +1,23 @@
 import { ToolType } from "../types/api";
+import { isInstagramShareUrl } from "../instagramLinks";
+
+const RESERVED_PATHS = new Set([
+  "explore",
+  "direct",
+  "stories",
+  "reel",
+  "reels",
+  "tv",
+  "p",
+  "s",
+  "share",
+  "accounts",
+  "about",
+  "legal",
+  "developer",
+  "privacy",
+  "terms",
+]);
 
 export interface ParsedInstagramUrl {
   isValid: boolean;
@@ -46,10 +65,7 @@ export function parseInstagramUrl(rawUrl: string): ParsedInstagramUrl {
   const directUserMatch = trimmed.match(/^@?([a-zA-Z0-9_.-]{1,30})$/);
   if (directUserMatch && !trimmed.includes("/") && !trimmed.includes(".")) {
     const candidate = directUserMatch[1].toLowerCase();
-    const systemKeywords = new Set([
-      "explore", "direct", "stories", "reel", "reels", "tv", "p", "s",
-      "accounts", "about", "legal", "developer", "privacy", "terms",
-    ]);
+    const systemKeywords = RESERVED_PATHS;
     if (!systemKeywords.has(candidate)) {
       return {
         isValid: true,
@@ -70,10 +86,24 @@ export function parseInstagramUrl(rawUrl: string): ParsedInstagramUrl {
     // Invalid URL syntax handled below
   }
 
-  // Pattern matching for various Instagram URL structures
-  // 1. Reels: instagram.com/reel/Cxxxx/ or /reels/Cxxxx/
-  const reelMatch = trimmed.match(/instagram\.com\/(?:reel|reels)\/([A-Za-z0-9_-]+)/i);
-  if (reelMatch) {
+  // App copy-link URLs (/share/TOKEN, /share/reel/TOKEN) are redirects, not shortcodes.
+  if (isInstagramShareUrl(trimmed)) {
+    return {
+      isValid: false,
+      type: "post",
+      cleanUrl: trimmed.split("?")[0],
+      error: "This Instagram share link could not be resolved to a post. Copy the link again from the Reel or post.",
+    };
+  }
+
+  // Pattern matching for various Instagram URL structures.
+  // Username-prefixed copies (instagram.com/name/reel/CODE) use the same shortcode.
+  // /share/ is excluded so its token is never treated as a shortcode.
+  // 1. Reels: instagram.com/reel/CODE/, /reels/CODE/, or /username/reel/CODE/
+  const reelMatch = trimmed.match(
+    /(?:instagram\.com|instagr\.am)\/(?!share\/)(?:[A-Za-z0-9_.]+\/)?(?:reel|reels)\/([A-Za-z0-9_-]+)/i
+  );
+  if (reelMatch && reelMatch[1].toLowerCase() !== "audio") {
     return {
       isValid: true,
       type: "reels",
@@ -82,8 +112,10 @@ export function parseInstagramUrl(rawUrl: string): ParsedInstagramUrl {
     };
   }
 
-  // 2. Posts/Photos: instagram.com/p/Cxxxx/
-  const postMatch = trimmed.match(/instagram\.com\/p\/([A-Za-z0-9_-]+)/i);
+  // 2. Posts/Photos: instagram.com/p/CODE/ or /username/p/CODE/
+  const postMatch = trimmed.match(
+    /(?:instagram\.com|instagr\.am)\/(?!share\/)(?:[A-Za-z0-9_.]+\/)?p\/([A-Za-z0-9_-]+)/i
+  );
   if (postMatch) {
     return {
       isValid: true,
@@ -93,8 +125,10 @@ export function parseInstagramUrl(rawUrl: string): ParsedInstagramUrl {
     };
   }
 
-  // 3. IGTV: instagram.com/tv/Cxxxx/
-  const tvMatch = trimmed.match(/instagram\.com\/tv\/([A-Za-z0-9_-]+)/i);
+  // 3. IGTV: instagram.com/tv/CODE/ or /username/tv/CODE/
+  const tvMatch = trimmed.match(
+    /(?:instagram\.com|instagr\.am)\/(?!share\/)(?:[A-Za-z0-9_.]+\/)?tv\/([A-Za-z0-9_-]+)/i
+  );
   if (tvMatch) {
     return {
       isValid: true,
@@ -106,7 +140,7 @@ export function parseInstagramUrl(rawUrl: string): ParsedInstagramUrl {
 
   // 4. Highlights:
   // a) Short share link: instagram.com/s/aGlnaGxpZ2h0...
-  const shortHighlightMatch = trimmed.match(/instagram\.com\/s\/([A-Za-z0-9_=-]+)/i);
+  const shortHighlightMatch = trimmed.match(/(?:instagram\.com|instagr\.am)\/s\/([A-Za-z0-9_=-]+)/i);
   if (shortHighlightMatch) {
     const token = shortHighlightMatch[1];
     const extractedId = decodeHighlightShareToken(token);
@@ -121,7 +155,9 @@ export function parseInstagramUrl(rawUrl: string): ParsedInstagramUrl {
   }
 
   // b) Standard highlight link: instagram.com/stories/highlights/(highlight:)?12345...
-  const highlightMatch = trimmed.match(/instagram\.com\/stories\/highlights\/(?:highlight:)?([A-Za-z0-9_-]+)/i);
+  const highlightMatch = trimmed.match(
+    /(?:instagram\.com|instagr\.am)\/stories\/highlights\/(?:highlight:)?([A-Za-z0-9_-]+)/i
+  );
   if (highlightMatch) {
     const highlightId = highlightMatch[1].replace(/^highlight:/i, "");
     return {
@@ -135,7 +171,9 @@ export function parseInstagramUrl(rawUrl: string): ParsedInstagramUrl {
   }
 
   // 5. Stories: instagram.com/stories/username/123456789/ or instagram.com/stories/username/
-  const storyMatch = trimmed.match(/instagram\.com\/stories\/([A-Za-z0-9_.-]+)(?:\/([0-9A-Za-z_-]+))?/i);
+  const storyMatch = trimmed.match(
+    /(?:instagram\.com|instagr\.am)\/stories\/([A-Za-z0-9_.-]+)(?:\/([0-9A-Za-z_-]+))?/i
+  );
   if (storyMatch && storyMatch[1].toLowerCase() !== "highlights") {
     const username = storyMatch[1];
     const storyId = storyMatch[2] || undefined;
@@ -150,27 +188,11 @@ export function parseInstagramUrl(rawUrl: string): ParsedInstagramUrl {
   }
 
   // 6. Profiles: instagram.com/username/ (excluding known system routes)
-  const profileMatch = trimmed.match(/instagram\.com\/([A-Za-z0-9_.-]+)\/?(?:[?#].*)?$/i);
+  const profileMatch = trimmed.match(/(?:instagram\.com|instagr\.am)\/([A-Za-z0-9_.-]+)\/?(?:[?#].*)?$/i);
   if (profileMatch) {
     const candidate = profileMatch[1].toLowerCase();
-    const systemKeywords = new Set([
-      "explore",
-      "direct",
-      "stories",
-      "reel",
-      "reels",
-      "tv",
-      "p",
-      "s",
-      "accounts",
-      "about",
-      "legal",
-      "developer",
-      "privacy",
-      "terms",
-    ]);
 
-    if (!systemKeywords.has(candidate)) {
+    if (!RESERVED_PATHS.has(candidate)) {
       return {
         isValid: true,
         type: "profile",

@@ -11,6 +11,7 @@ import {
   AtSign,
   RotateCcw
 } from "lucide-react";
+import { normalizePastedInstagramInput } from "@/lib/instagramLinks";
 import { ExtractedMediaData, ExtractionErrorCode, ToolType } from "@/lib/types/api";
 import { ResultCard } from "./ResultCard";
 import { ToolTabs } from "./ToolTabs";
@@ -36,7 +37,8 @@ function extractAccountUsername(inputUrl: string): string | null {
     lower.includes("/stories/") ||
     lower.includes("/s/") ||
     lower.includes("/p/") ||
-    lower.includes("/tv/")
+    lower.includes("/tv/") ||
+    lower.includes("/share/")
   ) {
     return null;
   }
@@ -52,7 +54,7 @@ function extractAccountUsername(inputUrl: string): string | null {
   if (match) {
     const candidate = match[1];
     const systemKeywords = new Set([
-      "explore", "direct", "stories", "reel", "reels", "tv", "p", "s",
+      "explore", "direct", "stories", "reel", "reels", "tv", "p", "s", "share",
       "accounts", "about", "legal", "developer", "privacy", "terms",
     ]);
     if (!systemKeywords.has(candidate)) return candidate;
@@ -61,7 +63,7 @@ function extractAccountUsername(inputUrl: string): string | null {
   // Bare username pattern (no slashes, spaces, or dots)
   if (/^[a-zA-Z0-9_.-]{1,30}$/.test(trimmed) && !trimmed.includes("/") && !trimmed.includes(".")) {
     const systemKeywords = new Set([
-      "explore", "direct", "stories", "reel", "reels", "tv", "p", "s",
+      "explore", "direct", "stories", "reel", "reels", "tv", "p", "s", "share",
       "accounts", "about", "legal", "developer", "privacy", "terms",
     ]);
     if (!systemKeywords.has(lower)) return trimmed;
@@ -75,20 +77,20 @@ function extractAccountUsername(inputUrl: string): string | null {
  */
 function detectInstagramToolType(inputUrl: string, currentTool: ToolType): ToolType {
   const trimmed = inputUrl.trim().toLowerCase();
-  if (trimmed.includes("/reel/") || trimmed.includes("/reels/")) {
+  if (trimmed.includes("/share/reel") || trimmed.includes("/share/reels") || trimmed.includes("/reel/") || trimmed.includes("/reels/")) {
     return "reels";
+  }
+  if (trimmed.includes("/share/tv") || trimmed.includes("/tv/")) {
+    return "igtv";
+  }
+  if (trimmed.includes("/share/p") || trimmed.includes("/p/")) {
+    return "post";
   }
   if (trimmed.includes("/stories/highlights/") || trimmed.includes("/s/")) {
     return "highlights";
   }
   if (trimmed.includes("/stories/")) {
     return "story";
-  }
-  if (trimmed.includes("/tv/")) {
-    return "igtv";
-  }
-  if (trimmed.includes("/p/")) {
-    return "post";
   }
   if (extractAccountUsername(inputUrl)) {
     return "profile";
@@ -153,9 +155,10 @@ export function DownloaderForm({
       if (typeof navigator !== "undefined" && navigator.clipboard) {
         const text = await navigator.clipboard.readText();
         if (text) {
-          setUrl(text);
+          const pasted = normalizePastedInstagramInput(text);
+          setUrl(pasted);
           if (error) setError(null);
-          const detected = detectInstagramToolType(text, activeTool);
+          const detected = detectInstagramToolType(pasted, activeTool);
           if (detected !== activeTool && detected !== "igtv") {
             setActiveTool(detected);
           }
@@ -175,7 +178,8 @@ export function DownloaderForm({
 
   const handleSubmit = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    const cleanUrl = url.trim();
+    const cleanUrl = normalizePastedInstagramInput(url);
+    if (cleanUrl !== url) setUrl(cleanUrl);
 
     if (!cleanUrl) {
       setError({
@@ -230,7 +234,7 @@ export function DownloaderForm({
           friendlySuggestion = "Please verify the spelling of the username or profile link.";
         } else if (errCode === "INVALID_URL") {
           friendlyMessage = "Please provide a valid Instagram URL.";
-          friendlySuggestion = "The link should start with instagram.com/reel/, /p/, /stories/, or be an @username.";
+          friendlySuggestion = "Paste a Reel, post, story, or the new Instagram share link (instagram.com/share/...).";
         } else if (errCode === "RATE_LIMITED") {
           friendlyMessage = "Rate limit reached. Too many requests in a short period.";
           friendlySuggestion = "Please wait a moment before requesting another download.";

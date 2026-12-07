@@ -1,4 +1,5 @@
 import { ExtractedMediaData, ExtractionErrorCode, ToolType } from "../types/api";
+import { normalizePastedInstagramInput } from "../instagramLinks";
 import { parseInstagramUrl } from "../security/sanitize";
 import { validateSafeInstagramUrl } from "../security/ssrf";
 import { mediaCache } from "../cache/memoryCache";
@@ -6,6 +7,8 @@ import { extractFromEmbed } from "./embed";
 import { extractFromOpenGraph } from "./opengraph";
 import { extractProfileData } from "./profile";
 import { extractWithSession } from "./directApi";
+import { extractFromPublicGraphql } from "./publicGraphql";
+import { resolveInstagramShareUrl } from "./shareResolve";
 import { getStory } from "./stories";
 import { getHighlight } from "./highlights";
 
@@ -31,8 +34,11 @@ export async function extractInstagramMedia(
   preferredTool?: ToolType,
   sessionOverride?: string | null
 ): Promise<ExtractionResult> {
+  // 0. Pull the Instagram URL out of pasted share text and unwrap login redirects
+  const normalizedUrl = normalizePastedInstagramInput(rawUrl);
+
   // 1. SSRF and Domain Security Validation
-  const ssrfCheck = await validateSafeInstagramUrl(rawUrl);
+  const ssrfCheck = await validateSafeInstagramUrl(normalizedUrl);
   if (!ssrfCheck.isValid || !ssrfCheck.sanitizedUrl) {
     return {
       success: false,
@@ -44,7 +50,8 @@ export async function extractInstagramMedia(
     };
   }
 
-  const safeUrl = ssrfCheck.sanitizedUrl;
+  // Share links (/share/TOKEN, /share/reel/TOKEN) redirect to the real /p/ or /reel/ shortcode.
+  const safeUrl = await resolveInstagramShareUrl(ssrfCheck.sanitizedUrl);
 
   // 2. Parse URL structure
   const parsed = parseInstagramUrl(safeUrl);
@@ -113,14 +120,21 @@ export async function extractInstagramMedia(
       return { success: true, data: sessionData };
     }
 
-    // Strategy 2: Public Embed Graph
+    // Strategy 2: Logged-out web GraphQL (current public post/Reel API)
+    const publicData = await extractFromPublicGraphql(parsed.shortcode, safeUrl);
+    if (publicData) {
+      mediaCache.set(cacheKey, publicData);
+      return { success: true, data: publicData };
+    }
+
+    // Strategy 3: Public Embed Graph
     const embedData = await extractFromEmbed(parsed.shortcode, safeUrl);
     if (embedData) {
       mediaCache.set(cacheKey, embedData);
       return { success: true, data: embedData };
     }
 
-    // Strategy 3: OpenGraph crawler simulation
+    // Strategy 4: OpenGraph crawler simulation
     const ogData = await extractFromOpenGraph(parsed.shortcode, safeUrl, isReel);
     if (ogData) {
       mediaCache.set(cacheKey, ogData);

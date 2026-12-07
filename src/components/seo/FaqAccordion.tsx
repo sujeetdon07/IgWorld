@@ -63,16 +63,15 @@ export function FaqAccordion({
                 />
               </button>
 
-              {isOpen && (
-                <div
-                  id={`faq-answer-${index}`}
-                  role="region"
-                  aria-labelledby={`faq-question-${index}`}
-                  className="px-5 pb-4 pt-1 text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed border-t border-[var(--border-subtle)]"
-                >
-                  {item.answer}
-                </div>
-              )}
+              <div
+                id={`faq-answer-${index}`}
+                role="region"
+                aria-labelledby={`faq-question-${index}`}
+                hidden={!isOpen}
+                className="px-5 pb-4 pt-1 text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed border-t border-[var(--border-subtle)]"
+              >
+                {item.answer}
+              </div>
             </div>
           );
         })}

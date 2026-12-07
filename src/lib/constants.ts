@@ -7,6 +7,9 @@ const rawSiteUrl =
 
 export const SITE_URL = rawSiteUrl.replace(/\/+$/, "");
 
+/** Bump only when public page copy actually changes. Do not set this to the current time on every request. */
+export const CONTENT_UPDATED = "2026-12-07";
+
 const getDomainFromUrl = (url: string): string => {
   try {
     return new URL(url).hostname;
@@ -597,6 +600,13 @@ export const TOOLS: Record<string, ToolDefinition> = {
     ],
   },
 };
+
+export const GUIDE_PAGES = [
+  {
+    slug: "how-to-download-instagram",
+    title: "How to Download Instagram",
+  },
+];
 
 export const LEGAL_PAGES = [
   { slug: "privacy-policy", title: "Privacy Policy" },

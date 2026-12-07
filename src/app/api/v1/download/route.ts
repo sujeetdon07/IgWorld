@@ -91,7 +91,7 @@ export async function POST(request: NextRequest) {
 
     // 4. Perform extraction with 15-second timeout guard
     const timeoutPromise = new Promise<never>((_, reject) =>
-      setTimeout(() => reject(new Error("EXTRACTION_TIMEOUT")), 15000)
+      setTimeout(() => reject(new Error("EXTRACTION_TIMEOUT")), 22000)
     );
 
     const extractionPromise = extractInstagramMedia(url.trim(), tool, sessionOverride);

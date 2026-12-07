@@ -6,7 +6,7 @@ import { FaqAccordion } from "@/components/seo/FaqAccordion";
 import { Breadcrumbs } from "@/components/seo/Breadcrumbs";
 import { StructuredData } from "@/components/seo/StructuredData";
 import { AdSlot } from "@/components/monetization/AdSlot";
-import { TOOLS, SITE_URL } from "@/lib/constants";
+import { CONTENT_UPDATED, TOOLS, SITE_URL } from "@/lib/constants";
 
 interface ToolPageTemplateProps {
   tool: ToolDefinition;
@@ -52,8 +52,8 @@ export function ToolPageTemplate({ tool, contentSection }: ToolPageTemplateProps
             <span className="gradient-text-insta">{tool.h1}</span>
           </h1>
 
-          <p className="text-base sm:text-lg text-[var(--text-secondary)] max-w-xl mx-auto leading-relaxed">
-            {tool.subtitle}
+          <p className="text-base sm:text-lg text-[var(--text-secondary)] max-w-2xl mx-auto leading-relaxed">
+            {tool.name} saves a public {tool.shortName.toLowerCase()} in your browser. Paste the Instagram link, including an instagram.com/share/ copy link, and download the file Instagram published. No login is required. Private accounts are not supported. Updated {CONTENT_UPDATED}.
           </p>
         </div>
 
@@ -73,7 +73,7 @@ export function ToolPageTemplate({ tool, contentSection }: ToolPageTemplateProps
             Engineered Capabilities
           </span>
           <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--text-primary)]">
-            Key Features of Our {tool.shortName} Downloader
+            What does the {tool.shortName} downloader save?
           </h2>
           <p className="text-xs sm:text-sm text-[var(--text-secondary)] max-w-md mx-auto">
             High reliability, native bitrate, and instantaneous edge extraction.
@@ -111,10 +111,14 @@ export function ToolPageTemplate({ tool, contentSection }: ToolPageTemplateProps
               Quick Guide
             </span>
             <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--text-primary)]">
-              How to Save with {tool.shortName} Downloader
+              How do you save a public {tool.shortName}?
             </h2>
             <p className="text-xs sm:text-sm text-[var(--text-secondary)] max-w-md mx-auto">
-              Three simple steps to save high-definition content directly to your device.
+              Copy the link, paste it here, and save the file. Share links are explained in the{" "}
+              <Link href="/how-to-download-instagram" className="text-[#e1306c] font-semibold hover:underline">
+                Instagram download guide
+              </Link>
+              .
             </p>
           </div>
 

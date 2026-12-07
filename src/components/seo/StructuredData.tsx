@@ -1,4 +1,4 @@
-import { SITE_URL } from "@/lib/constants";
+import { CONTENT_UPDATED, SITE_URL } from "@/lib/constants";
 
 interface StructuredDataProps {
   type: "website" | "tool";
@@ -25,11 +25,7 @@ export function StructuredData({
       name: "IgWorld",
       url: SITE_URL,
       description,
-      potentialAction: {
-        "@type": "SearchAction",
-        target: `${SITE_URL}/?url={search_term_string}`,
-        "query-input": "required name=search_term_string",
-      },
+      dateModified: CONTENT_UPDATED,
     });
 
     schemas.push({
@@ -58,6 +54,8 @@ export function StructuredData({
         price: "0",
         priceCurrency: "USD",
       },
+      dateModified: CONTENT_UPDATED,
+      isAccessibleForFree: true,
     });
 
     // Semantic BreadcrumbList Schema
