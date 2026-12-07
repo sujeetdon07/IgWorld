@@ -1,21 +1,13 @@
-import type { Metadata } from "next";
 import { ToolPageTemplate } from "@/components/tool/ToolPageTemplate";
 import { TOOLS } from "@/lib/constants";
+import { buildPageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
+export const metadata = buildPageMetadata({
   title: TOOLS.reels.title,
   description: TOOLS.reels.metaDescription,
+  path: `/${TOOLS.reels.slug}`,
   keywords: TOOLS.reels.keywords,
-  alternates: {
-    canonical: `/${TOOLS.reels.slug}`,
-  },
-  openGraph: {
-    title: TOOLS.reels.title,
-    description: TOOLS.reels.metaDescription,
-    url: `/${TOOLS.reels.slug}`,
-    type: "website",
-  },
-};
+});
 
 export default function ReelsDownloaderPage() {
   const tool = TOOLS.reels;
@@ -26,20 +18,25 @@ export default function ReelsDownloaderPage() {
       contentSection={
         <>
           <h2 className="text-2xl font-bold text-[var(--text-primary)] tracking-tight">
-            The Best Online Instagram Reels Downloader in 1080p Full HD
+            Download Instagram Reels in Original MP4 Quality with Audio
           </h2>
           <p>
-            Instagram Reels have become the focal point of modern social media culture, delivering short-form humor, educational tutorials, lifestyle inspiration, and viral music sensations. However, saving Reels directly through the Instagram app often attaches a watermark or mutes licensed commercial audio when saved to your camera roll.
-          </p>
-          <p>
-            Our <strong>Instagram Reels Downloader</strong> enables you to preserve the full-resolution visual fidelity (1080x1920 portrait) and synchronous high-bitrate stereo audio track of any public Reel. Whether you are browsing on an iPhone, iPad, Android smartphone, Windows laptop, or Mac, you can save MP4 video files directly to local storage in seconds.
+            The IgWorld Instagram Reels Downloader saves public Reels directly from Instagram&apos;s CDN as standard MP4 files with their original audio track intact and no added watermarks. Paste any <code className="px-1 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--text-primary)]">/reel/</code>, <code className="px-1 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--text-primary)]">/username/reel/</code>, or <code className="px-1 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--text-primary)]">/share/reel/</code> link—no Instagram login or app install required.
           </p>
           <h3 className="text-xl font-bold text-[var(--text-primary)] pt-2">
-            Why Audio Preservation Matters
+            Why Browser Downloading Beats App-Store Downloader Apps
           </h3>
           <p>
-            Many downloaders extract video streams without the associated sound clip, rendering dance challenges and music-driven clips incomplete. IgWorld ensures that AAC audio streams are seamlessly muxed into standard MP4 containers, compatible with QuickTime, Windows Media Player, VLC, and mobile gallery apps.
+            Many mobile apps that claim to save Reels require signing in with your Instagram credentials, which exposes your account to phishing or automated-activity restrictions, and break whenever Instagram changes its app endpoints. Running directly in Safari, Chrome, or a desktop browser keeps your account completely separate and lets you save the published MP4 file cleanly.
           </p>
+          <h3 className="text-xl font-bold text-[var(--text-primary)] pt-2">
+            Saving Reels to Camera Roll on iPhone &amp; Android
+          </h3>
+          <ul className="list-disc pl-5 space-y-1.5">
+            <li><strong>iPhone &amp; iPad (Safari):</strong> Tap Download MP4 Video, open the downloaded file in the <strong>Files</strong> app (Downloads folder), tap the Share icon, and choose <strong>Save Video</strong> to add it to Photos.</li>
+            <li><strong>Android (Chrome):</strong> Tap Download MP4 Video to save directly into your device&apos;s <strong>Downloads</strong> folder, where it appears in your Gallery or Files app.</li>
+            <li><strong>Desktop (Windows, macOS, Linux):</strong> Saves the MP4 directly to your browser&apos;s Downloads folder for playback in QuickTime, VLC, or any media editor.</li>
+          </ul>
         </>
       }
     />

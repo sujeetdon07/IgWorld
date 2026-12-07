@@ -1,21 +1,12 @@
-import type { Metadata } from "next";
 import { Breadcrumbs } from "@/components/seo/Breadcrumbs";
+import { buildPageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
+export const metadata = buildPageMetadata({
   title: "DMCA Takedown Notice & Policy",
   description:
     "Digital Millennium Copyright Act (DMCA) compliance, takedown instructions, and designated copyright agent information.",
-  alternates: {
-    canonical: "/dmca",
-  },
-  openGraph: {
-    title: "DMCA Takedown Notice & Policy",
-    description:
-      "Digital Millennium Copyright Act (DMCA) compliance, takedown instructions, and designated copyright agent information.",
-    url: "/dmca",
-    type: "website",
-  },
-};
+  path: "/dmca",
+});
 
 export default function DmcaPage() {
   return (
@@ -34,7 +25,7 @@ export default function DmcaPage() {
       <section className="space-y-3">
         <h2 className="text-lg font-bold text-[var(--text-heading)]">Notice of Alleged Infringement</h2>
         <p className="text-[var(--text-muted)]">
-          IgWorld complies with the Digital Millennium Copyright Act (DMCA). Because our service does not store media files permanently, infringing files are not hosted on our servers. However, we maintain an active URL blacklist mechanism to block specific URLs from being processed through our downloader upon request from verified rights holders.
+          IgWorld complies with the Digital Millennium Copyright Act (DMCA). Because our service does not store or archive media files permanently on disk, no user-downloaded files are hosted on our servers. Rights holders can remove or restrict access at the source on Instagram, or contact our designated copyright agent with the specific Instagram URL for review.
         </p>
         <p className="text-[var(--text-muted)]">
           If you are a copyright owner or an agent authorized to act on their behalf and believe that content is being accessed inappropriately, please send a written notification to our designated copyright agent containing:

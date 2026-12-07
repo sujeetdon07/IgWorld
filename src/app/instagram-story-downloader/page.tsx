@@ -1,21 +1,13 @@
-import type { Metadata } from "next";
 import { ToolPageTemplate } from "@/components/tool/ToolPageTemplate";
 import { TOOLS } from "@/lib/constants";
+import { buildPageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
+export const metadata = buildPageMetadata({
   title: TOOLS.story.title,
   description: TOOLS.story.metaDescription,
+  path: `/${TOOLS.story.slug}`,
   keywords: TOOLS.story.keywords,
-  alternates: {
-    canonical: `/${TOOLS.story.slug}`,
-  },
-  openGraph: {
-    title: TOOLS.story.title,
-    description: TOOLS.story.metaDescription,
-    url: `/${TOOLS.story.slug}`,
-    type: "website",
-  },
-};
+});
 
 export default function StoryDownloaderPage() {
   const tool = TOOLS.story;
@@ -26,27 +18,24 @@ export default function StoryDownloaderPage() {
       contentSection={
         <>
           <h2 className="text-2xl font-bold text-[var(--text-primary)] tracking-tight">
-            Download Public Instagram Stories Anonymously
+            Save Public Instagram Stories Before They Expire in 24 Hours
           </h2>
           <p>
-            Instagram Stories provide a glimpse into the everyday moments of creators, influencers, and brands. However, because Stories disappear after exactly 24 hours, valuable information, flash promotions, and memorable clips are lost forever once the clock runs out.
+            Instagram Stories automatically disappear 24 hours after posting unless pinned to Highlights. IgWorld lets you preview and save active public photo (JPG) and video (MP4) stories in your browser without signing into Instagram or appearing in the creator&apos;s viewer list.
           </p>
-          <p>
-            Our <strong>Instagram Story Downloader</strong> empowers you to archive public Stories before they vanish. More importantly, when you download a public story through our edge proxy system, your personal Instagram identity is never recorded in the creator&apos;s story viewer list. You enjoy complete privacy and peace of mind.
-          </p>
-          <div className="p-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-300 text-sm space-y-2">
+          <div className="p-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 text-sm space-y-2">
             <h4 className="font-bold flex items-center gap-2">
-              ✅ No Login Required
+              No Instagram Login Required
             </h4>
             <p>
-              Our multi-strategy extraction engine automatically retrieves public Stories without requiring any Instagram login or paid API keys. For the most reliable access, you can optionally provide your own session ID in the advanced options.
+              IgWorld never asks for your Instagram username, password, or session cookies. All lookups run strictly against publicly accessible story endpoints. Private accounts and expired stories cannot be downloaded.
             </p>
           </div>
           <h3 className="text-xl font-bold text-[var(--text-primary)] pt-2">
-            Support for Both Photos and Video Stories
+            Photo Stories, Video Stories &amp; Cover Stills
           </h3>
           <p>
-            Stories consist of still photographs and rapid 15-second video sequences. When available, our system inspects the media asset, serving source JPEG images or MP4 videos formatted identically to how they appeared on screen.
+            When a public story contains a video clip, IgWorld provides the MP4 video download alongside an optional still photo (JPG) download when Instagram exposes a separate cover frame. Multi-item active story trays can be browsed in slider or grid view and saved individually or sequentially.
           </p>
         </>
       }

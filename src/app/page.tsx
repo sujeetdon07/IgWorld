@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import {
   Film,
@@ -21,63 +20,81 @@ import { DownloaderForm } from "@/components/downloader/DownloaderForm";
 import { FaqAccordion } from "@/components/seo/FaqAccordion";
 import { AdSlot } from "@/components/monetization/AdSlot";
 import { CONTENT_UPDATED, TOOLS, SITE_URL } from "@/lib/constants";
+import { buildPageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
-  title: "Instagram Downloader — Save Public Reels, Videos, and Photos",
+export const metadata = buildPageMetadata({
+  title: "Instagram Downloader — Save Public Reels, Videos, Photos & Stories | IgWorld",
   description:
-    "IgWorld downloads public Instagram Reels, videos, photos, carousels, and stories in the browser. Paste a link, including instagram.com/share/ links. No login. Private accounts are not supported.",
-  alternates: {
-    canonical: "/",
-  },
-  openGraph: {
-    title: "Instagram Downloader — Save Public Reels, Videos, and Photos",
-    description:
-      "Paste a public Instagram link, including the new share links, and save the MP4 or JPG. No login.",
-    url: "/",
-    type: "website",
-  },
-};
+    "Free no-login Instagram downloader (IG & Insta video saver) for public Reels MP4 with audio, HD photos, multi-photo carousels, stories, highlights, and profile pictures (DP). Supports instagram.com/share/ links.",
+  path: "/",
+  absoluteTitle: true,
+  keywords: [
+    "instagram downloader",
+    "ig downloader",
+    "insta video downloader",
+    "download instagram reels with audio",
+    "instagram reels downloader without watermark",
+    "instagram video downloader mp4",
+    "instagram story viewer and downloader",
+    "instagram carousel downloader",
+    "insta dp downloader",
+    "instagram share link downloader",
+    "save instagram reels to iphone camera roll",
+    "instagram downloader",
+    "download instagram reels",
+    "instagram video downloader",
+    "save instagram story",
+    "ig downloader",
+    "insta video downloader",
+    "download instagram reels with audio",
+    "instagram reels downloader without watermark",
+    "instagram video downloader mp4",
+    "instagram story viewer and downloader",
+    "instagram carousel downloader",
+    "instagram photo downloader",
+    "instagram profile picture downloader",
+    "insta dp downloader",
+    "instagram share link downloader",
+    "download instagram reels without watermark",
+    "save instagram reels to iphone camera roll",
+  ],
+});
 
 const HOME_FAQS = [
   {
-    question: "Is IgWorld free to use?",
+    question: "Is IgWorld free and safe to use without logging in?",
     answer:
-      "Yes, IgWorld is completely free with unlimited downloads. You can save Instagram reels, videos, photos, stories, and carousels without any hidden fees or subscriptions.",
+      "Yes. IgWorld is free to use in your browser and never asks for your Instagram username, password, or session cookies. Avoiding third-party apps that request your Instagram login protects your account from phishing and automated-activity restrictions.",
   },
   {
-    question: "Do I need to sign in with an Instagram account?",
+    question: "Which Instagram links and media formats are supported?",
     answer:
-      "No account or login credentials are required. IgWorld operates anonymously in your web browser. We never ask for your Instagram password or personal information.",
+      "IgWorld supports public Reels (/reel/ and /share/reel/), Feed Videos, Photos (/p/ and /share/p/), Carousels (photo and video slides), 24-hour Stories (/stories/username/), Highlights (/stories/highlights/ and /s/ tokens), Profile Pictures (@username or profile URL), and IGTV (/tv/).",
   },
   {
-    question: "Which Instagram media types are supported?",
+    question: "How do I save an Instagram Reel to my iPhone Camera Roll?",
     answer:
-      "IgWorld supports all public Instagram formats: Reels (MP4 with audio), Feed Videos, Single Photos (JPG), Carousel/Album posts (mixed images & videos), 24-hour Stories, Highlights, Profile Pictures (1080p DP), and IGTV.",
+      "Copy the Reel link in the Instagram app, paste it into IgWorld, and tap Download MP4 Video. On iOS Safari, open the saved file in the Files app (Downloads), tap Share, and choose Save Video to move it to your Photos Camera Roll.",
   },
   {
-    question: "How do I download an Instagram Reel on iPhone or Android?",
+    question: "Do new instagram.com/share/ copy links work?",
     answer:
-      "Open the Instagram app, tap the Share icon on the Reel, select 'Copy Link', paste the link into the box above, and click Download. You can save the MP4 video directly to your Camera Roll or Downloads folder.",
+      "Yes. Links like instagram.com/share/reel/TOKEN or instagram.com/share/TOKEN are redirects rather than the post shortcode. IgWorld follows the redirect to the canonical /reel/ or /p/ page and strips tracking parameters like igsh before fetching the file.",
   },
   {
-    question: "Are downloaded videos saved in original quality with audio?",
+    question: "Are Reels and videos downloaded with audio and without a watermark?",
     answer:
-      "Yes. IgWorld streams files directly from Instagram's content delivery network (CDN) in their native, uncompressed bitrate and resolution (up to 1080p Full HD) with synchronized audio tracks.",
+      "Yes. IgWorld proxies the original MP4 container served by Instagram's CDN (up to 300 MB per file), preserving the published resolution and audio track without adding an IgWorld watermark.",
   },
   {
-    question: "Can I download media from private accounts?",
+    question: "Can IgWorld download posts or stories from private Instagram accounts?",
     answer:
-      "No. To protect user privacy and respect platform standards, IgWorld only processes publicly accessible Instagram content.",
+      "No. IgWorld only accesses publicly available Instagram content. Private accounts, follower-only posts, and expired 24-hour stories are not supported.",
   },
   {
-    question: "Where are downloaded files saved on my device?",
+    question: "Where are downloaded files saved on Android and desktop?",
     answer:
-      "Files are saved to your browser download folder: Downloads on Mac and Windows, or the Files or Photos app on iPhone and Android.",
-  },
-  {
-    question: "Do the new Instagram share links work?",
-    answer:
-      "Yes. Links that look like instagram.com/share/reel/TOKEN or instagram.com/share/TOKEN are redirects. The token is not the post code. IgWorld follows the redirect to the real /reel/ or /p/ page, then downloads the public file.",
+      "On Android Chrome, saved MP4 videos and JPG photos go straight to your device's Downloads folder and appear in your Gallery. On Windows, macOS, and Linux, files save to your browser's default Downloads folder.",
   },
 ];
 
@@ -85,42 +102,42 @@ const EXPLORE_TOOLS = [
   {
     tool: TOOLS.reels,
     icon: Film,
-    desc: "Download full HD Instagram Reels with original audio tracks.",
+    desc: "Save public Instagram Reels as MP4 files with original audio.",
   },
   {
     tool: TOOLS.video,
     icon: Video,
-    desc: "Save public Instagram feed videos in high-definition MP4 format.",
+    desc: "Download public Instagram feed videos in standard MP4 format.",
   },
   {
     tool: TOOLS.post,
     icon: ImageIcon,
-    desc: "Download high-resolution photos and single posts in pristine JPG.",
+    desc: "Save single feed photos and posts in published JPG quality.",
   },
   {
     tool: TOOLS.carousel,
     icon: Layers,
-    desc: "Extract all photo and video slides from multi-post carousel albums.",
+    desc: "Preview and download photo and video slides from carousel albums.",
   },
   {
     tool: TOOLS.story,
     icon: History,
-    desc: "Save active 24-hour Instagram stories directly to your phone or desktop.",
+    desc: "Save active 24-hour public Instagram stories without signing in.",
   },
   {
     tool: TOOLS.highlights,
     icon: Bookmark,
-    desc: "Archive curated Instagram story highlights and short share links.",
+    desc: "Download public Story Highlights including short /s/ share links.",
   },
   {
     tool: TOOLS.profile,
     icon: User,
-    desc: "View and download full-resolution 1080x1080 Instagram profile pictures.",
+    desc: "Preview square or circular avatars and download full available profile JPGs.",
   },
   {
     tool: TOOLS.igtv,
     icon: Tv,
-    desc: "Download long-form IGTV broadcasts and series videos.",
+    desc: "Save public IGTV (/tv/) broadcasts in MP4 with byte-range streaming.",
   },
 ];
 
@@ -128,51 +145,71 @@ const JSON_LD_DATA = {
   "@context": "https://schema.org",
   "@graph": [
     {
-      "@type": "WebApplication",
-      "name": "IgWorld - Instagram Media Downloader",
-      "url": SITE_URL,
-      "applicationCategory": "MultimediaApplication",
-      "operatingSystem": "All (iOS, Android, Windows, macOS, Linux)",
-      "offers": {
+      "@type": ["WebApplication", "SoftwareApplication"],
+      "@id": `${SITE_URL}/#app`,
+      name: "IgWorld — Instagram Media Downloader",
+      alternateName: ["IG Downloader", "Insta Video Downloader", "IgWorld Reels & Story Saver"],
+      url: SITE_URL,
+      inLanguage: "en",
+      applicationCategory: "UtilitiesApplication",
+      applicationSubCategory: "Social Media Downloader",
+      operatingSystem: "All (iOS, Android, Windows, macOS, Linux)",
+      browserRequirements: "Requires JavaScript. Works in Safari, Chrome, Edge, and Firefox.",
+      softwareRequirements: "Modern web browser with internet access",
+      permissions: "No Instagram account login or special device permissions required",
+      isAccessibleForFree: true,
+      dateModified: CONTENT_UPDATED,
+      publisher: { "@id": `${SITE_URL}/#organization` },
+      offers: {
         "@type": "Offer",
-        "price": "0",
-        "priceCurrency": "USD",
+        price: "0",
+        priceCurrency: "USD",
       },
-      "description": "Free browser tool that downloads public Instagram Reels, videos, photos, carousels, and stories. No login. Private accounts are not supported.",
+      featureList: [
+        "Download public Instagram Reels as MP4 with audio and no watermark",
+        "Resolve instagram.com/share/ redirect links automatically",
+        "Download public feed videos, photos, multi-photo carousels, stories, highlights, IGTV, and profile pictures (DP)",
+        "No Instagram login or browser extension required",
+        "HTTP byte-range streaming up to 300 MB per file",
+      ],
+      keywords:
+        "instagram downloader, ig downloader, insta video downloader, download instagram reels with audio, ig story saver, insta dp downloader, instagram carousel downloader",
+      description:
+        "Free browser-based Instagram downloader for public Reels, videos, photos, carousels, stories, highlights, and profile pictures. Supports /share/ links with no login required.",
     },
     {
       "@type": "HowTo",
-      "name": "How to Download Instagram Media",
-      "description": "Three simple steps to save public Instagram content.",
-      "step": [
+      name: "How to Download Instagram Reels, Videos, and Photos",
+      description: "Three steps to save public Instagram media directly in your web browser.",
+      step: [
         {
           "@type": "HowToStep",
-          "name": "Copy the link",
-          "text": "Open Instagram, tap Share on any post, reel, or story, and copy the link.",
-          "position": 1,
+          name: "Copy the Instagram Link",
+          text: "Open Instagram, tap Share on any public Reel, Story, or Post, and choose Copy Link (including /share/ links).",
+          position: 1,
         },
         {
           "@type": "HowToStep",
-          "name": "Paste it here",
-          "text": "Paste the copied URL into the IgWorld input field.",
-          "position": 2,
+          name: "Paste into the Downloader",
+          text: "Paste the link or @username into the IgWorld input box. IgWorld detects the format and resolves the public CDN file.",
+          position: 2,
         },
         {
           "@type": "HowToStep",
-          "name": "Save your media",
-          "text": "Click Download to save the original MP4 or JPG file to your device.",
-          "position": 3,
+          name: "Save Your MP4 or JPG File",
+          text: "Preview your media and click Download to save the original MP4 video or JPG photo to your device.",
+          position: 3,
         },
       ],
     },
     {
       "@type": "FAQPage",
-      "mainEntity": HOME_FAQS.map((faq) => ({
+      mainEntity: HOME_FAQS.map((faq) => ({
         "@type": "Question",
-        "name": faq.question,
-        "acceptedAnswer": {
+        name: faq.question,
+        acceptedAnswer: {
           "@type": "Answer",
-          "text": faq.answer,
+          text: faq.answer,
         },
       })),
     },
@@ -201,13 +238,11 @@ export default function HomePage() {
 
       {/* 1. PRIMARY HERO & DOWNLOADER DOCK WITH AMBIENT AURORA MESH */}
       <section className="relative pt-10 sm:pt-16 pb-4 px-4 sm:px-6 lg:px-8 text-center overflow-hidden">
-        {/* Ambient colorful aura glow orbs */}
         <div className="ambient-aura-pink" />
         <div className="ambient-aura-orange" />
         <div className="ambient-aura-purple" />
 
         <div className="relative z-10 max-w-[860px] mx-auto space-y-4">
-          {/* Status Badge */}
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)]/85 backdrop-blur-md text-[var(--text-secondary)] text-xs font-semibold shadow-xs">
             <span className="relative flex h-2 w-2">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#10b981] opacity-75"></span>
@@ -215,20 +250,18 @@ export default function HomePage() {
             </span>
             <span>Direct Instagram CDN</span>
             <span className="text-[var(--text-muted)]">•</span>
-            <span className="text-[#e1306c] font-bold">Lossless 1080p Quality</span>
+            <span className="text-[#e1306c] font-bold">Original Quality</span>
             <span className="text-[var(--text-muted)]">•</span>
-            <span>Zero Sign-Up</span>
+            <span>Zero Login</span>
           </div>
 
-          {/* Primary H1 with colorful gradient text */}
           <h1 className="text-4xl sm:text-6xl font-extrabold tracking-tight text-[var(--text-primary)] leading-[1.12]">
             Download Instagram{" "}
             <span className="gradient-text-insta">Videos, Reels</span> &amp; Photos
           </h1>
 
-          {/* Short, practical subtitle */}
           <p className="text-base sm:text-lg text-[var(--text-secondary)] max-w-2xl mx-auto leading-relaxed">
-            IgWorld is a free Instagram downloader. Paste a public Reel, video, photo, carousel, or story link and save the file in your browser. Newer Copy Link addresses that start with instagram.com/share/ are supported. No account is required. Private posts are not downloaded.
+            IgWorld is a free, no-login Instagram downloader that saves public Reels, videos, photos, carousels, stories, highlights, and profile pictures directly in your browser. Paste any link—including new <code className="px-1 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--text-primary)] text-sm">instagram.com/share/</code> copy links—and save the original MP4 or JPG file. Private accounts are not supported.
           </p>
         </div>
 
@@ -241,7 +274,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* 2. COLORFUL TRUST STRIP */}
+      {/* 2. TRUST STRIP */}
       <section className="max-w-[860px] mx-auto px-4">
         <div className="py-3.5 px-6 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]/90 backdrop-blur-md flex flex-wrap items-center justify-around gap-y-2.5 text-xs sm:text-sm text-[var(--text-secondary)] shadow-xs">
           <div className="flex items-center gap-2 font-medium">
@@ -255,57 +288,72 @@ export default function HomePage() {
             <div className="w-5 h-5 rounded-full bg-[#e1306c]/15 flex items-center justify-center text-[#e1306c]">
               <CheckCircle2 className="w-3.5 h-3.5 stroke-[2.5]" />
             </div>
-            <span className="text-[var(--text-primary)] font-semibold">Original 1080p HD</span>
+            <span className="text-[var(--text-primary)] font-semibold">Original MP4 &amp; JPG</span>
           </div>
           <span className="text-[var(--border-subtle)] hidden sm:inline">•</span>
           <div className="flex items-center gap-2 font-medium">
             <div className="w-5 h-5 rounded-full bg-[#3b82f6]/15 flex items-center justify-center text-[#3b82f6]">
               <CheckCircle2 className="w-3.5 h-3.5 stroke-[2.5]" />
             </div>
-            <span>Mobile &amp; desktop</span>
+            <span>/share/ links supported</span>
           </div>
           <span className="text-[var(--border-subtle)] hidden sm:inline">•</span>
           <div className="flex items-center gap-2 font-medium">
             <div className="w-5 h-5 rounded-full bg-[#f97316]/15 flex items-center justify-center text-[#f97316]">
               <CheckCircle2 className="w-3.5 h-3.5 stroke-[2.5]" />
             </div>
-            <span>Direct CDN stream</span>
+            <span>No watermark added</span>
           </div>
         </div>
       </section>
 
+      {/* ANSWER-FIRST SPECIFICATION TABLE FOR SEARCH & AI EXTRACTORS */}
       <section className="max-w-[840px] mx-auto px-4 sm:px-6 space-y-4 text-sm leading-relaxed text-[var(--text-secondary)]">
         <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--text-primary)]">
-          What can you download from Instagram?
+          What can you download from Instagram with IgWorld?
         </h2>
         <p>
-          You can save a public Reel as MP4, a photo as JPG, every slide in a carousel, a live story, a highlight, and a profile photo. The file is the one Instagram already published, up to that resolution. IgWorld does not sign in to your account. Updated {CONTENT_UPDATED}. The step-by-step, including the new share-link formats, is on{" "}
+          IgWorld is a fast, browser-based IG downloader (also used as an Insta video saver, story saver, and Insta DP viewer) that saves publicly accessible Instagram media in the same MP4 or JPG format Instagram published, up to 300 MB per file, without watermarks or account sign-in. Share redirects (<code className="px-1 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--text-primary)]">/share/reel/</code>, <code className="px-1 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--text-primary)]">/share/p/</code>) are resolved automatically, and tracking parameters such as <code className="px-1 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--text-primary)]">igsh</code> are ignored. Updated {CONTENT_UPDATED}. Read the{" "}
           <Link href="/how-to-download-instagram" className="text-[#e1306c] font-semibold hover:underline">
-            how to download Instagram
+            Instagram link formats &amp; download guide
+          </Link>
+          ,{" "}
+          <Link href="/instagram-share-link-downloader" className="text-[#e1306c] font-semibold hover:underline">
+            /share/ link guide
+          </Link>
+          , or{" "}
+          <Link href="/save-instagram-reels-to-iphone-camera-roll" className="text-[#e1306c] font-semibold hover:underline">
+            iPhone Camera Roll guide
           </Link>
           .
         </p>
         <div className="overflow-x-auto rounded-xl border border-[var(--border-subtle)]">
           <table className="w-full text-left text-xs sm:text-sm">
-            <caption className="sr-only">What IgWorld downloads</caption>
+            <caption className="sr-only">Supported Instagram formats, links, and constraints</caption>
             <thead className="bg-[var(--bg-subtle)] text-[var(--text-primary)]">
               <tr>
-                <th className="px-3 py-2 font-semibold">Format</th>
-                <th className="px-3 py-2 font-semibold">Saved file</th>
-                <th className="px-3 py-2 font-semibold">Login</th>
+                <th className="px-3 py-2 font-semibold">Content Type</th>
+                <th className="px-3 py-2 font-semibold">Accepted Link / Input</th>
+                <th className="px-3 py-2 font-semibold">Saved Format</th>
+                <th className="px-3 py-2 font-semibold">Availability</th>
               </tr>
             </thead>
             <tbody>
               {[
-                ["Reel or video", "MP4", "Not required"],
-                ["Photo or carousel slide", "JPG", "Not required"],
-                ["Story", "MP4 or JPG, for 24 hours", "Not required"],
-                ["Private account", "Not available", "Not accepted"],
-              ].map(([format, file, login]) => (
+                ["Reel", "/reel/CODE, /username/reel/CODE, /share/reel/TOKEN", "MP4 (with audio)", "Public accounts"],
+                ["Feed Video / IGTV", "/p/CODE, /tv/CODE, /share/TOKEN", "MP4 (up to 300 MB)", "Public accounts"],
+                ["Photo / Single Post", "/p/CODE, /username/p/CODE, /share/p/TOKEN", "JPG", "Public accounts"],
+                ["Carousel Album", "/p/CODE (multi-slide)", "JPG & MP4 per slide", "Public accounts"],
+                ["Story", "/stories/username/ or /stories/username/ID", "MP4 or JPG", "Public, active 24h"],
+                ["Highlight", "/stories/highlights/ID or /s/TOKEN", "MP4 or JPG", "Public profiles"],
+                ["Profile Picture (DP)", "@username or instagram.com/username/", "JPG (up to 1080×1080)", "Public profiles"],
+                ["Private Account", "Any private profile or follower-only link", "Not supported", "Blocked by design"],
+              ].map(([format, link, file, availability]) => (
                 <tr key={format} className="border-t border-[var(--border-subtle)]">
                   <td className="px-3 py-2 font-medium text-[var(--text-primary)]">{format}</td>
+                  <td className="px-3 py-2 font-mono text-[11px] sm:text-xs">{link}</td>
                   <td className="px-3 py-2">{file}</td>
-                  <td className="px-3 py-2">{login}</td>
+                  <td className="px-3 py-2">{availability}</td>
                 </tr>
               ))}
             </tbody>
@@ -326,12 +374,11 @@ export default function HomePage() {
             How to Download Instagram Media
           </h2>
           <p className="text-xs sm:text-sm text-[var(--text-secondary)] max-w-lg mx-auto">
-            Save public Instagram content directly to your device in three effortless steps.
+            Save public Instagram content directly to your device in three straightforward steps.
           </p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-          {/* Step 1 */}
           <div className="colorful-card p-6 text-left space-y-3 group">
             <div className="flex items-center justify-between">
               <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#e1306c] to-[#fd1d1d] text-white text-xs font-bold flex items-center justify-center shadow-xs">
@@ -343,11 +390,10 @@ export default function HomePage() {
               Copy the Instagram Link
             </h3>
             <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
-              Open Instagram on your phone or browser, tap the Share icon on any Reel, Story, or Post, and choose &quot;Copy Link&quot;.
+              Open Instagram on your phone or browser, tap the Share icon on any public Reel, Story, or Post, and choose &quot;Copy Link&quot;.
             </p>
           </div>
 
-          {/* Step 2 */}
           <div className="colorful-card p-6 text-left space-y-3 group">
             <div className="flex items-center justify-between">
               <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#833ab4] to-[#e1306c] text-white text-xs font-bold flex items-center justify-center shadow-xs">
@@ -359,11 +405,10 @@ export default function HomePage() {
               Paste into the Downloader
             </h3>
             <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
-              Paste the link into the search box above. IgWorld automatically detects the post format and resolves media in seconds.
+              Paste the link (or @username for profile DPs) into the box above. IgWorld resolves /share/ redirects and fetches the public media.
             </p>
           </div>
 
-          {/* Step 3 */}
           <div className="colorful-card p-6 text-left space-y-3 group">
             <div className="flex items-center justify-between">
               <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#f77737] to-[#fcaf45] text-white text-xs font-bold flex items-center justify-center shadow-xs">
@@ -372,10 +417,10 @@ export default function HomePage() {
               <span className="text-xs font-semibold text-[#f77737]">Instant Save</span>
             </div>
             <h3 className="text-base sm:text-lg font-bold text-[var(--text-primary)]">
-              Save Your High-Def File
+              Save Your MP4 or JPG File
             </h3>
             <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
-              Preview your media and click Download to save the pristine MP4 video or JPG image straight to your device storage.
+              Preview your media in the browser and click Download to save the original MP4 video or JPG photo to your device storage.
             </p>
           </div>
         </div>
@@ -391,7 +436,7 @@ export default function HomePage() {
             Supported Instagram Downloader Tools
           </h2>
           <p className="text-xs sm:text-sm text-[var(--text-secondary)] max-w-md mx-auto">
-            Specialized media utilities fine-tuned for every Instagram post format.
+            Specialized pages for every public Instagram format.
           </p>
         </div>
 
@@ -441,55 +486,51 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* 5. PRACTICAL PRODUCT ADVANTAGES */}
+      {/* 5. WHY NO-LOGIN BROWSER TOOLS BEAT DOWNLOADER APPS */}
       <section className="max-w-[1080px] mx-auto px-4 sm:px-6 lg:px-8">
         <div className="colorful-card p-6 sm:p-10 border border-[var(--border-subtle)] relative overflow-hidden">
-          {/* Subtle background glow */}
           <div className="absolute top-0 right-0 w-80 h-80 bg-gradient-to-br from-[#e1306c]/10 to-[#f77737]/10 rounded-full blur-3xl pointer-events-none" />
 
           <div className="text-center max-w-xl mx-auto mb-9 space-y-2 relative z-10">
             <span className="text-xs font-bold uppercase tracking-widest text-[#10b981] px-3 py-1 rounded-full bg-[#10b981]/10">
-              High-Speed Infrastructure
+              Account Safety &amp; Speed
             </span>
             <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--text-primary)]">
-              Engineered for Speed, Quality, and Privacy
+              Why Use a No-Login Browser Downloader?
             </h2>
             <p className="text-xs sm:text-sm text-[var(--text-secondary)]">
-              A high-performance media engine that gets out of your way and does the job reliably.
+              Designed to avoid the credential risks, broken Play Store apps, and re-encoding found in typical downloader utilities.
             </p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-1 relative z-10">
-            {/* Value 1 */}
             <div className="space-y-2.5 p-4 rounded-xl bg-[var(--bg-subtle)]/60 border border-[var(--border-subtle)]">
               <div className="w-10 h-10 rounded-xl bg-amber-500/15 text-amber-500 flex items-center justify-center shadow-2xs">
                 <Zap className="w-5 h-5 stroke-[2]" />
               </div>
-              <h3 className="font-bold text-[var(--text-primary)] text-sm sm:text-base">Instant Processing</h3>
+              <h3 className="font-bold text-[var(--text-primary)] text-sm sm:text-base">No Password Risk</h3>
               <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
-                Direct media resolution without intermediate redirects, surveys, popups, or multi-step waiting screens.
+                Third-party apps that ask you to &quot;Log in with Instagram&quot; risk credential theft or account flags. IgWorld never asks for your login.
               </p>
             </div>
 
-            {/* Value 2 */}
             <div className="space-y-2.5 p-4 rounded-xl bg-[var(--bg-subtle)]/60 border border-[var(--border-subtle)]">
               <div className="w-10 h-10 rounded-xl bg-indigo-500/15 text-indigo-500 flex items-center justify-center shadow-2xs">
                 <Sliders className="w-5 h-5 stroke-[2]" />
               </div>
-              <h3 className="font-bold text-[var(--text-primary)] text-sm sm:text-base">Native Quality</h3>
+              <h3 className="font-bold text-[var(--text-primary)] text-sm sm:text-base">Original CDN Media</h3>
               <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
-                Streams are fetched in their original resolution and bitrate directly from edge CDNs without lossy transcoding.
+                Files stream directly from Instagram&apos;s CDN over HTTPS with HTTP byte-range support—no lossy re-encoding or added watermarks.
               </p>
             </div>
 
-            {/* Value 3 */}
             <div className="space-y-2.5 p-4 rounded-xl bg-[var(--bg-subtle)]/60 border border-[var(--border-subtle)]">
               <div className="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-500 flex items-center justify-center shadow-2xs">
                 <ShieldCheck className="w-5 h-5 stroke-[2]" />
               </div>
-              <h3 className="font-bold text-[var(--text-primary)] text-sm sm:text-base">Zero Tracking</h3>
+              <h3 className="font-bold text-[var(--text-primary)] text-sm sm:text-base">Zero Permanent Storage</h3>
               <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
-                No account registrations, no session logging, and zero storing of your resolved files on external servers.
+                Resolved media streams straight to your browser without saving video or image files permanently on disk.
               </p>
             </div>
           </div>
@@ -499,18 +540,18 @@ export default function HomePage() {
       {/* ADVERTISEMENT 2 */}
       <AdSlot type="leaderboard" />
 
-      {/* 6. UNIVERSAL DEVICE COMPATIBILITY */}
+      {/* 6. DEVICE SAVE GUIDE (IPHONE, ANDROID & DESKTOP) */}
       <section className="max-w-[840px] mx-auto px-4 sm:px-6 space-y-5 text-xs sm:text-sm leading-relaxed">
         <div className="text-center sm:text-left space-y-1">
           <span className="text-xs font-bold uppercase tracking-widest text-[#06b6d4] px-3 py-1 rounded-full bg-[#06b6d4]/10 inline-block">
-            Cross-Platform Support
+            Cross-Platform Guide
           </span>
           <h2 className="text-xl sm:text-2xl font-bold text-[var(--text-primary)] tracking-tight">
-            Universal Compatibility on All Devices &amp; Browsers
+            Where Saved Files Go on iPhone, Android &amp; Desktop
           </h2>
         </div>
         <p className="text-[var(--text-secondary)]">
-          Instagram distributes content in various resolutions and packaging formats. IgWorld provides a clean, web-standards compliant pipeline that ensures smooth downloads regardless of which device or operating system you use.
+          IgWorld works directly inside mobile and desktop browsers without installing an app or extension. Here is where each device places your downloaded MP4 or JPG file:
         </p>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
@@ -519,10 +560,10 @@ export default function HomePage() {
               <div className="w-8 h-8 rounded-lg bg-[#e1306c]/10 text-[#e1306c] flex items-center justify-center">
                 <Smartphone className="w-4.5 h-4.5 stroke-[2]" />
               </div>
-              <span>Mobile (iOS &amp; Android)</span>
+              <span>Mobile (iPhone Safari &amp; Android Chrome)</span>
             </div>
             <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
-              Works directly in Safari, Chrome, and Firefox without requiring app installations. Downloads save directly to your Camera Roll or Downloads folder.
+              On <strong>iPhone/iPad (Safari)</strong>, files save into the <strong>Files</strong> app under Downloads; open the video, tap Share, and select <strong>Save Video</strong> to move it to Photos. On <strong>Android</strong>, files save directly to your <strong>Downloads</strong> folder and Gallery.
             </p>
           </div>
 
@@ -534,7 +575,7 @@ export default function HomePage() {
               <span>Desktop (macOS, Windows &amp; Linux)</span>
             </div>
             <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
-              Full desktop browser support. Save original MP4 video streams and high-resolution JPG images straight to your local drive.
+              In Chrome, Firefox, Edge, or Safari on desktop, clicking Download saves the original MP4 or JPG straight to your browser&apos;s default <strong>Downloads</strong> directory with a clean filename.
             </p>
           </div>
         </div>

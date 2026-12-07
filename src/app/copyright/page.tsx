@@ -1,21 +1,12 @@
-import type { Metadata } from "next";
 import { Breadcrumbs } from "@/components/seo/Breadcrumbs";
+import { buildPageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
+export const metadata = buildPageMetadata({
   title: "Copyright Policy",
   description:
     "Copyright information, creator rights protection, and intellectual property compliance at IgWorld.",
-  alternates: {
-    canonical: "/copyright",
-  },
-  openGraph: {
-    title: "Copyright Policy",
-    description:
-      "Copyright information, creator rights protection, and intellectual property compliance at IgWorld.",
-    url: "/copyright",
-    type: "website",
-  },
-};
+  path: "/copyright",
+});
 
 export default function CopyrightPage() {
   return (

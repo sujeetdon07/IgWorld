@@ -1,5 +1,6 @@
 "use client";
 
+import { memo } from "react";
 import {
   Film,
   Video,
@@ -145,7 +146,11 @@ interface ToolTabsProps {
   className?: string;
 }
 
-export function ToolTabs({ activeTab, onSelectTab, className = "" }: ToolTabsProps) {
+export const ToolTabs = memo(function ToolTabs({
+  activeTab,
+  onSelectTab,
+  className = "",
+}: ToolTabsProps) {
   const handleKeyDown = (e: React.KeyboardEvent, index: number) => {
     if (e.key === "ArrowRight") {
       const nextIndex = (index + 1) % TOOL_TABS.length;
@@ -193,4 +198,4 @@ export function ToolTabs({ activeTab, onSelectTab, className = "" }: ToolTabsPro
       </div>
     </div>
   );
-}
+});

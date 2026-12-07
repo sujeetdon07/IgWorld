@@ -1,21 +1,12 @@
-import type { Metadata } from "next";
 import { Breadcrumbs } from "@/components/seo/Breadcrumbs";
+import { buildPageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
+export const metadata = buildPageMetadata({
   title: "Terms of Service",
   description:
     "Review the Terms of Service for IgWorld. Permitted use, acceptable use policy, and intellectual property disclaimers.",
-  alternates: {
-    canonical: "/terms-of-service",
-  },
-  openGraph: {
-    title: "Terms of Service",
-    description:
-      "Review the Terms of Service for IgWorld. Permitted use, acceptable use policy, and intellectual property disclaimers.",
-    url: "/terms-of-service",
-    type: "website",
-  },
-};
+  path: "/terms-of-service",
+});
 
 export default function TermsOfServicePage() {
   return (

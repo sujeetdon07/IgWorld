@@ -1,21 +1,13 @@
-import type { Metadata } from "next";
 import { ToolPageTemplate } from "@/components/tool/ToolPageTemplate";
 import { TOOLS } from "@/lib/constants";
+import { buildPageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
+export const metadata = buildPageMetadata({
   title: TOOLS.profile.title,
   description: TOOLS.profile.metaDescription,
+  path: `/${TOOLS.profile.slug}`,
   keywords: TOOLS.profile.keywords,
-  alternates: {
-    canonical: `/${TOOLS.profile.slug}`,
-  },
-  openGraph: {
-    title: TOOLS.profile.title,
-    description: TOOLS.profile.metaDescription,
-    url: `/${TOOLS.profile.slug}`,
-    type: "website",
-  },
-};
+});
 
 export default function ProfilePictureDownloaderPage() {
   const tool = TOOLS.profile;
@@ -26,19 +18,16 @@ export default function ProfilePictureDownloaderPage() {
       contentSection={
         <>
           <h2 className="text-2xl font-bold text-[var(--text-primary)] tracking-tight">
-            View &amp; Download Full-Size Instagram Profile Pictures in HD
+            View &amp; Download Full-Size Instagram Profile Pictures (DP)
           </h2>
           <p>
-            When viewing an Instagram account in the app, profile pictures are displayed in tiny circular avatars (usually 150x150 pixels), with no native way to tap, enlarge, or zoom in.
-          </p>
-          <p>
-            Our <strong>Instagram Profile Picture Downloader (DP Downloader)</strong> allows you to view and download full 1080x1080 uncropped high-resolution profile avatars from any public Instagram handle or URL.
+            Instagram displays profile avatars as small circular thumbnails inside the app with no zoom button. The IgWorld Profile Picture Downloader lets you enter any public <code className="px-1 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--text-primary)]">@username</code> or profile link to preview the uncropped 1:1 square image (up to 1080×1080 HD when exposed by Instagram) and download it as a clean JPG.
           </p>
           <h3 className="text-xl font-bold text-[var(--text-primary)] pt-2">
-            How It Works With Simple Usernames
+            Square vs. Circle Preview &amp; File Details
           </h3>
           <p>
-            You do not even need a complete URL! Simply type any Instagram handle (for example: <code>natgeo</code> or <code>instagram</code>) into the input box above, and our tool will query the public profile avatar endpoint, presenting the high-definition avatar ready for download.
+            Before saving, you can switch between the <strong>1:1 Original Square</strong> view and a <strong>Circle Mask</strong> preview, inspect the exact pixel dimensions and file size when returned by Instagram&apos;s CDN, or open the full-resolution image in a new browser tab.
           </p>
         </>
       }

@@ -1,21 +1,13 @@
-import type { Metadata } from "next";
 import { ToolPageTemplate } from "@/components/tool/ToolPageTemplate";
 import { TOOLS } from "@/lib/constants";
+import { buildPageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
+export const metadata = buildPageMetadata({
   title: TOOLS.post.title,
   description: TOOLS.post.metaDescription,
+  path: `/${TOOLS.post.slug}`,
   keywords: TOOLS.post.keywords,
-  alternates: {
-    canonical: `/${TOOLS.post.slug}`,
-  },
-  openGraph: {
-    title: TOOLS.post.title,
-    description: TOOLS.post.metaDescription,
-    url: `/${TOOLS.post.slug}`,
-    type: "website",
-  },
-};
+});
 
 export default function PostDownloaderPage() {
   const tool = TOOLS.post;
@@ -26,19 +18,16 @@ export default function PostDownloaderPage() {
       contentSection={
         <>
           <h2 className="text-2xl font-bold text-[var(--text-primary)] tracking-tight">
-            Download High-Resolution Instagram Photos &amp; Feed Posts
+            Download Public Instagram Photos &amp; Posts in Original Resolution
           </h2>
           <p>
-            Whether it is an inspiring travel snapshot, a detailed digital illustration, or a culinary masterpiece, standard Instagram feed posts host some of the highest-quality photography on the internet. Unfortunately, screenshots reduce image dimensions and degrade clarity with UI overlays.
-          </p>
-          <p>
-            Our <strong>Instagram Post Downloader</strong> retrieves the original high-resolution master file directly from Instagram&apos;s media delivery network. You get clean JPEG images without watermarks, compression blur, or surrounding interface clutter.
+            Taking a screenshot on mobile crops the photo, lowers resolution, and captures Instagram&apos;s interface buttons. The IgWorld Instagram Post Downloader fetches the direct JPG or MP4 file published on Instagram&apos;s CDN from any public <code className="px-1 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--text-primary)]">/p/</code> or <code className="px-1 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--text-primary)]">/share/p/</code> link.
           </p>
           <h3 className="text-xl font-bold text-[var(--text-primary)] pt-2">
-            Preserving Dynamic Range &amp; True Colors
+            Single Photos, Feed Videos &amp; Multi-Item Posts
           </h3>
           <p>
-            Modern cameras upload rich HDR and sRGB/DCI-P3 color profiles. By downloading the direct CDN source file, you ensure that every shadow gradient, highlight detail, and accurate color tone is preserved exactly as the creator intended.
+            Whether the post is a single high-resolution photograph, a feed video, or a multi-slide album, IgWorld automatically detects the format and serves clean, watermark-free JPG and MP4 files ready to save on iOS, Android, macOS, Windows, or Linux.
           </p>
         </>
       }

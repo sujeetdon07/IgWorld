@@ -1,21 +1,13 @@
-import type { Metadata } from "next";
 import { ToolPageTemplate } from "@/components/tool/ToolPageTemplate";
 import { TOOLS } from "@/lib/constants";
+import { buildPageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
+export const metadata = buildPageMetadata({
   title: TOOLS.igtv.title,
   description: TOOLS.igtv.metaDescription,
+  path: `/${TOOLS.igtv.slug}`,
   keywords: TOOLS.igtv.keywords,
-  alternates: {
-    canonical: `/${TOOLS.igtv.slug}`,
-  },
-  openGraph: {
-    title: TOOLS.igtv.title,
-    description: TOOLS.igtv.metaDescription,
-    url: `/${TOOLS.igtv.slug}`,
-    type: "website",
-  },
-};
+});
 
 export default function IgtvDownloaderPage() {
   const tool = TOOLS.igtv;
@@ -26,19 +18,16 @@ export default function IgtvDownloaderPage() {
       contentSection={
         <>
           <h2 className="text-2xl font-bold text-[var(--text-primary)] tracking-tight">
-            Download Long-Form IGTV Videos &amp; Broadcasts in High Definition
+            Download Public Instagram IGTV (/tv/) Videos in Original MP4
           </h2>
           <p>
-            Instagram IGTV allows creators to broadcast extended series, podcast interviews, concert footage, and full documentaries up to 60 minutes in length. Because these video files are significantly larger than standard reels, ordinary downloaders often time out or abort mid-transfer.
-          </p>
-          <p>
-            Our <strong>Instagram IGTV Downloader</strong> utilizes high-throughput HTTP range streaming to handle massive files smoothly. You can download complete long-form episodes at 1080p without data corruption or premature disconnects.
+            Even though Instagram folded IGTV into standard video posts, older long-form interviews, tutorials, and broadcasts still live at <code className="px-1 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--text-primary)]">instagram.com/tv/CODE</code> URLs. IgWorld resolves these links and streams the original published MP4 file directly to your device.
           </p>
           <h3 className="text-xl font-bold text-[var(--text-primary)] pt-2">
-            Continuous Audio/Video Synchronization
+            HTTP Byte-Range Streaming &amp; 300 MB Stream Guard
           </h3>
           <p>
-            For extended 30-minute videos, maintaining audio sync is vital. IgWorld ensures standard MP4 containers maintain precise timecode synchronization across the entire duration of the broadcast.
+            Longer videos benefit from HTTP <code className="px-1 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--text-primary)]">Range</code> forwarding (<code className="px-1 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--text-primary)]">206 Partial Content</code>), allowing responsive seeking in the preview player and clean MP4 downloads up to IgWorld&apos;s 300 MB per-file proxy limit.
           </p>
         </>
       }

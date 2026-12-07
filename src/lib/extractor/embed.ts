@@ -35,10 +35,10 @@ export async function extractFromEmbed(
       ];
 
   for (const embedUrl of candidateUrls) {
-    try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 8000);
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 7500);
 
+    try {
       const response = await fetch(embedUrl, {
         signal: controller.signal,
         headers: {
@@ -48,9 +48,10 @@ export async function extractFromEmbed(
         },
       });
 
-      clearTimeout(timeoutId);
-
-      if (!response.ok) continue;
+      if (!response.ok) {
+        void response.body?.cancel().catch(() => {});
+        continue;
+      }
 
       const html = await response.text();
 
@@ -59,14 +60,16 @@ export async function extractFromEmbed(
         return null;
       }
 
+      const headEnd = html.indexOf("</head>");
+      const headHtml = headEnd !== -1 ? html.slice(0, headEnd + 7) : html;
+
       // 1. Check for JSON-LD Structured Data in HTML
       let jsonLdVideoUrl: string | null = null;
       let jsonLdImageUrl: string | null = null;
       let jsonLdCaption: string | null = null;
       let jsonLdAuthor: string | null = null;
 
-      const jsonLdMatches = [...html.matchAll(/<script\s+type=["']application\/ld\+json["']>([^<]+)<\/script>/gi)];
-      for (const m of jsonLdMatches) {
+      for (const m of html.matchAll(/<script\s+type=["']application\/ld\+json["']>([^<]+)<\/script>/gi)) {
         try {
           const parsed = JSON.parse(m[1]);
           if (parsed["@type"] === "VideoObject") {
@@ -111,22 +114,24 @@ export async function extractFromEmbed(
       }
 
       // Check EmbeddedMediaImage class in HTML (used by standard photo posts and carousel slides)
-      if (!imageUrl) {
-        const embeddedImgMatch =
-          html.match(/class=["'][^"']*EmbeddedMediaImage[^"']*["'][^>]*src=["']([^"']+)["']/i) ||
-          html.match(/src=["']([^"']*(?:cdninstagram\.com|fbcdn\.net)[^"']*)["'][^>]*class=["'][^"']*EmbeddedMediaImage/i);
-        if (embeddedImgMatch) {
-          imageUrl = cleanInstagramCdnUrl(embeddedImgMatch[1]);
-        }
+      const embeddedImgMatch =
+        html.match(/class=["'][^"']*EmbeddedMediaImage[^"']*["'][^>]*src=["']([^"']+)["']/i) ||
+        html.match(/src=["']([^"']*(?:cdninstagram\.com|fbcdn\.net)[^"']*)["'][^>]*class=["'][^"']*EmbeddedMediaImage/i);
+
+      if (!imageUrl && embeddedImgMatch) {
+        imageUrl = cleanInstagramCdnUrl(embeddedImgMatch[1]);
       }
 
       // Check display_resources
       if (!imageUrl) {
         const dispResMatch = html.match(/"display_resources":\s*\[([^\]]+)\]/);
         if (dispResMatch) {
-          const srcs = [...dispResMatch[1].matchAll(/"src":\s*"([^"]+)"/g)];
-          if (srcs.length > 0) {
-            imageUrl = cleanInstagramCdnUrl(srcs[srcs.length - 1][1]);
+          let lastSrc: string | null = null;
+          for (const s of dispResMatch[1].matchAll(/"src":\s*"([^"]+)"/g)) {
+            lastSrc = s[1];
+          }
+          if (lastSrc) {
+            imageUrl = cleanInstagramCdnUrl(lastSrc);
           }
         }
       }
@@ -134,8 +139,8 @@ export async function extractFromEmbed(
       // Also check fallback OpenGraph image
       if (!imageUrl) {
         const ogImageMatch =
-          html.match(/<meta\s+property=["']og:image["']\s+content=["']([^"']+)["']/i) ||
-          html.match(/<meta\s+content=["']([^"']+)["']\s+property=["']og:image["']/i);
+          headHtml.match(/<meta\s+property=["']og:image["']\s+content=["']([^"']+)["']/i) ||
+          headHtml.match(/<meta\s+content=["']([^"']+)["']\s+property=["']og:image["']/i);
         if (ogImageMatch) {
           imageUrl = cleanInstagramCdnUrl(ogImageMatch[1]);
         }
@@ -155,8 +160,8 @@ export async function extractFromEmbed(
       }
 
       // 5. Extract Caption & Metrics from OpenGraph
-      const ogTitleMatch = html.match(/<meta\s+property=["']og:title["']\s+content=["']([^"']+)["']/i);
-      const ogDescMatch = html.match(/<meta\s+property=["']og:description["']\s+content=["']([^"']+)["']/i);
+      const ogTitleMatch = headHtml.match(/<meta\s+property=["']og:title["']\s+content=["']([^"']+)["']/i);
+      const ogDescMatch = headHtml.match(/<meta\s+property=["']og:description["']\s+content=["']([^"']+)["']/i);
       const parsedMeta = parseInstagramOgMeta(
         ogTitleMatch ? ogTitleMatch[1] : null,
         ogDescMatch ? ogDescMatch[1] : null
@@ -225,11 +230,7 @@ export async function extractFromEmbed(
             continue;
           }
 
-          const primaryImg = imageUrl || (
-            html.match(/class=["'][^"']*EmbeddedMediaImage[^"']*["'][^>]*src=["']([^"']+)["']/i)?.[1]
-              ? cleanInstagramCdnUrl(html.match(/class=["'][^"']*EmbeddedMediaImage[^"']*["'][^>]*src=["']([^"']+)["']/i)![1])
-              : null
-          );
+          const primaryImg = imageUrl || (embeddedImgMatch?.[1] ? cleanInstagramCdnUrl(embeddedImgMatch[1]) : null);
 
           if (primaryImg && primaryImg.startsWith("http")) {
             mediaItems.push({
@@ -281,6 +282,8 @@ export async function extractFromEmbed(
       };
     } catch {
       continue;
+    } finally {
+      clearTimeout(timeoutId);
     }
   }
 

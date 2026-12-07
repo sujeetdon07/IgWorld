@@ -20,6 +20,7 @@ export function Footer() {
                 alt="IgWorld"
                 width={120}
                 height={40}
+                sizes="120px"
                 className="h-8 w-auto object-contain transition-opacity group-hover:opacity-90"
               />
             </Link>
@@ -102,6 +103,21 @@ export function Footer() {
               <li>
                 <Link href="/how-to-download-instagram" className="hover:text-[var(--text-primary)] transition-colors">
                   How to Download
+                </Link>
+              </li>
+              <li>
+                <Link href="/instagram-share-link-downloader" className="hover:text-[var(--text-primary)] transition-colors">
+                  Share Link (/share/) Guide
+                </Link>
+              </li>
+              <li>
+                <Link href="/save-instagram-reels-to-iphone-camera-roll" className="hover:text-[var(--text-primary)] transition-colors">
+                  Save Reels on iPhone
+                </Link>
+              </li>
+              <li>
+                <Link href="/instagram-downloader-without-login" className="hover:text-[var(--text-primary)] transition-colors">
+                  No-Login Safety Guide
                 </Link>
               </li>
               <li>

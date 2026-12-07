@@ -32,7 +32,9 @@ interface UserInfoCandidate {
   is_verified?: boolean;
 }
 
-function extractBestAvatarFromUser(userInfo: UserInfoCandidate): { url: string; isHd: boolean; width: number; height: number } | null {
+function extractBestAvatarFromUser(
+  userInfo: UserInfoCandidate
+): { url: string; isHd: boolean; width: number; height: number } | null {
   if (!userInfo) return null;
 
   // 1. Official Instagram HD profile pic object (1080x1080)
@@ -46,18 +48,25 @@ function extractBestAvatarFromUser(userInfo: UserInfoCandidate): { url: string; 
     };
   }
 
-  // 2. HD profile pic versions array (sorted largest first)
+  // 2. HD profile pic versions array (find largest without mutating/sorting full array)
   const versions = userInfo.hd_profile_pic_versions;
   if (Array.isArray(versions) && versions.length > 0) {
-    const sorted = [...versions].sort(
-      (a, b) => (b.width || 0) * (b.height || 0) - (a.width || 0) * (a.height || 0)
-    );
-    if (sorted[0]?.url && sorted[0].url.startsWith("http")) {
+    let bestVersion = versions[0];
+    let bestArea = (bestVersion?.width || 0) * (bestVersion?.height || 0);
+    for (let i = 1; i < versions.length; i++) {
+      const candidate = versions[i];
+      const area = (candidate?.width || 0) * (candidate?.height || 0);
+      if (area > bestArea) {
+        bestArea = area;
+        bestVersion = candidate;
+      }
+    }
+    if (bestVersion?.url && bestVersion.url.startsWith("http")) {
       return {
-        url: cleanCdnUrl(sorted[0].url),
+        url: cleanCdnUrl(bestVersion.url),
         isHd: true,
-        width: sorted[0].width || 1080,
-        height: sorted[0].height || 1080,
+        width: bestVersion.width || 1080,
+        height: bestVersion.height || 1080,
       };
     }
   }
@@ -89,10 +98,10 @@ function extractBestAvatarFromUser(userInfo: UserInfoCandidate): { url: string; 
  * Probes the CDN upstream to obtain the exact file size (Content-Length) of the profile image
  */
 async function probeFileSize(url: string): Promise<string | undefined> {
-  try {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 2500);
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 1500);
 
+  try {
     const res = await fetch(url, {
       method: "HEAD",
       signal: controller.signal,
@@ -102,8 +111,6 @@ async function probeFileSize(url: string): Promise<string | undefined> {
         Referer: "https://www.instagram.com/",
       },
     });
-
-    clearTimeout(timeout);
 
     if (res.ok) {
       const cl = res.headers.get("content-length");
@@ -118,8 +125,61 @@ async function probeFileSize(url: string): Promise<string | undefined> {
     }
   } catch {
     // Non-fatal
+  } finally {
+    clearTimeout(timeout);
   }
   return undefined;
+}
+
+async function buildProfileResult(params: {
+  cleanUser: string;
+  avatarUrl: string;
+  isHd: boolean;
+  width: number;
+  height: number;
+  sourceUrl: string;
+  fullName?: string;
+  isVerified?: boolean;
+  caption?: string;
+}): Promise<ExtractedMediaData> {
+  const { cleanUser, avatarUrl, isHd, sourceUrl, fullName, isVerified, caption } = params;
+  const formattedSize = await probeFileSize(avatarUrl);
+  const w = params.width || (isHd ? 1080 : 150);
+  const h = params.height || (isHd ? 1080 : 150);
+  const streamUrl = `/api/v1/stream?url=${encodeURIComponent(avatarUrl)}&type=jpg&filename=${encodeURIComponent(`${cleanUser}_profile_${w}x${h}.jpg`)}`;
+
+  const mediaItem: MediaItem = {
+    id: `profile_${cleanUser}`,
+    type: "image",
+    thumbnailUrl: avatarUrl,
+    downloadUrl: streamUrl,
+    directUrl: avatarUrl,
+    imageUrl: avatarUrl,
+    imageDownloadUrl: streamUrl,
+    extension: "jpg",
+    quality: isHd
+      ? `Original HD (${w}×${h}${formattedSize ? ` • ${formattedSize}` : ""})`
+      : `Profile Photo (${w}×${h})`,
+    width: w,
+    height: h,
+    formattedSize,
+  };
+
+  return {
+    id: `profile_${cleanUser}`,
+    shortcode: cleanUser,
+    type: "profile",
+    caption: caption || `Profile picture for @${cleanUser}`,
+    author: {
+      username: cleanUser,
+      fullName,
+      avatarUrl,
+      isVerified,
+    },
+    media: [mediaItem],
+    sourceUrl,
+    timestamp: Math.floor(Date.now() / 1000),
+  };
 }
 
 /**
@@ -138,42 +198,16 @@ export async function extractProfileData(
     if (userInfo) {
       const best = extractBestAvatarFromUser(userInfo as UserInfoCandidate);
       if (best) {
-        const formattedSize = await probeFileSize(best.url);
-        const w = best.width || 1080;
-        const h = best.height || 1080;
-
-        const mediaItem: MediaItem = {
-          id: `profile_${cleanUser}`,
-          type: "image",
-          thumbnailUrl: best.url,
-          downloadUrl: `/api/v1/stream?url=${encodeURIComponent(best.url)}&type=jpg&filename=${encodeURIComponent(`${cleanUser}_profile_${w}x${h}.jpg`)}`,
-          directUrl: best.url,
-          imageUrl: best.url,
-          imageDownloadUrl: `/api/v1/stream?url=${encodeURIComponent(best.url)}&type=jpg&filename=${encodeURIComponent(`${cleanUser}_profile_${w}x${h}.jpg`)}`,
-          extension: "jpg",
-          quality: best.isHd
-            ? `Original HD (${w}×${h}${formattedSize ? ` • ${formattedSize}` : ""})`
-            : `Profile Photo (${w}×${h})`,
-          width: w,
-          height: h,
-          formattedSize,
-        };
-
-        return {
-          id: `profile_${cleanUser}`,
-          shortcode: cleanUser,
-          type: "profile",
-          caption: `Profile picture for @${cleanUser}`,
-          author: {
-            username: cleanUser,
-            fullName: userInfo.full_name,
-            avatarUrl: best.url,
-            isVerified: userInfo.is_verified,
-          },
-          media: [mediaItem],
+        return buildProfileResult({
+          cleanUser,
+          avatarUrl: best.url,
+          isHd: best.isHd,
+          width: best.width,
+          height: best.height,
           sourceUrl,
-          timestamp: Math.floor(Date.now() / 1000),
-        };
+          fullName: userInfo.full_name,
+          isVerified: userInfo.is_verified,
+        });
       }
     }
   } catch (err) {
@@ -186,42 +220,16 @@ export async function extractProfileData(
     if (anonUserInfo) {
       const best = extractBestAvatarFromUser(anonUserInfo as UserInfoCandidate);
       if (best) {
-        const formattedSize = await probeFileSize(best.url);
-        const w = best.width || 1080;
-        const h = best.height || 1080;
-
-        const mediaItem: MediaItem = {
-          id: `profile_${cleanUser}`,
-          type: "image",
-          thumbnailUrl: best.url,
-          downloadUrl: `/api/v1/stream?url=${encodeURIComponent(best.url)}&type=jpg&filename=${encodeURIComponent(`${cleanUser}_profile_${w}x${h}.jpg`)}`,
-          directUrl: best.url,
-          imageUrl: best.url,
-          imageDownloadUrl: `/api/v1/stream?url=${encodeURIComponent(best.url)}&type=jpg&filename=${encodeURIComponent(`${cleanUser}_profile_${w}x${h}.jpg`)}`,
-          extension: "jpg",
-          quality: best.isHd
-            ? `Original HD (${w}×${h}${formattedSize ? ` • ${formattedSize}` : ""})`
-            : `Profile Photo (${w}×${h})`,
-          width: w,
-          height: h,
-          formattedSize,
-        };
-
-        return {
-          id: `profile_${cleanUser}`,
-          shortcode: cleanUser,
-          type: "profile",
-          caption: `Profile picture for @${cleanUser}`,
-          author: {
-            username: cleanUser,
-            fullName: anonUserInfo.full_name,
-            avatarUrl: best.url,
-            isVerified: anonUserInfo.is_verified,
-          },
-          media: [mediaItem],
+        return buildProfileResult({
+          cleanUser,
+          avatarUrl: best.url,
+          isHd: best.isHd,
+          width: best.width,
+          height: best.height,
           sourceUrl,
-          timestamp: Math.floor(Date.now() / 1000),
-        };
+          fullName: anonUserInfo.full_name,
+          isVerified: anonUserInfo.is_verified,
+        });
       }
     }
   } catch (err) {
@@ -230,11 +238,10 @@ export async function extractProfileData(
 
   // Strategy 3: Public Web Scraper with Facebook Crawler User-Agent
   const targetUrl = `https://www.instagram.com/${cleanUser}/`;
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 7500);
 
   try {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 8000);
-
     const response = await fetch(targetUrl, {
       signal: controller.signal,
       headers: {
@@ -243,16 +250,18 @@ export async function extractProfileData(
       },
     });
 
-    clearTimeout(timeoutId);
-
-    if (!response.ok) return null;
+    if (!response.ok) {
+      void response.body?.cancel().catch(() => {});
+      return null;
+    }
 
     const html = await response.text();
+    const headEnd = html.indexOf("</head>");
+    const headHtml = headEnd !== -1 ? html.slice(0, headEnd + 7) : html;
 
     let bestAvatarUrl: string | null = null;
     let isHd = false;
 
-    // Check for explicit HD profile pic object in JSON scripts
     const hdObjMatch = html.match(/"hd_profile_pic_url_info"\s*:\s*\{\s*"url"\s*:\s*"([^"]+)"/);
     if (hdObjMatch && hdObjMatch[1].startsWith("http")) {
       bestAvatarUrl = cleanCdnUrl(hdObjMatch[1]);
@@ -276,8 +285,8 @@ export async function extractProfileData(
 
     if (!bestAvatarUrl) {
       const ogImageMatch =
-        html.match(/<meta\s+property=["']og:image["']\s+content=["']([^"']+)["']/i) ||
-        html.match(/<meta\s+content=["']([^"']+)["']\s+property=["']og:image["']/i);
+        headHtml.match(/<meta\s+property=["']og:image["']\s+content=["']([^"']+)["']/i) ||
+        headHtml.match(/<meta\s+content=["']([^"']+)["']\s+property=["']og:image["']/i);
       if (ogImageMatch && ogImageMatch[1].startsWith("http")) {
         bestAvatarUrl = cleanCdnUrl(ogImageMatch[1]);
       }
@@ -285,8 +294,8 @@ export async function extractProfileData(
 
     if (!bestAvatarUrl || !bestAvatarUrl.startsWith("http")) return null;
 
-    const ogTitleMatch = html.match(/<meta\s+property=["']og:title["']\s+content=["']([^"']+)["']/i);
-    const ogDescMatch = html.match(/<meta\s+property=["']og:description["']\s+content=["']([^"']+)["']/i);
+    const ogTitleMatch = headHtml.match(/<meta\s+property=["']og:title["']\s+content=["']([^"']+)["']/i);
+    const ogDescMatch = headHtml.match(/<meta\s+property=["']og:description["']\s+content=["']([^"']+)["']/i);
 
     const rawCaption = ogDescMatch ? ogDescMatch[1] : `Profile picture for @${cleanUser}`;
     const rawFullName = ogTitleMatch ? ogTitleMatch[1].split("•")[0].trim() : cleanUser;
@@ -297,43 +306,20 @@ export async function extractProfileData(
       .replace(/["“”]+$/, "")
       .trim();
 
-    const formattedSize = await probeFileSize(bestAvatarUrl);
-    const w = isHd ? 1080 : 150;
-    const h = isHd ? 1080 : 150;
-
-    const mediaItem: MediaItem = {
-      id: `profile_${cleanUser}`,
-      type: "image",
-      thumbnailUrl: bestAvatarUrl,
-      downloadUrl: `/api/v1/stream?url=${encodeURIComponent(bestAvatarUrl)}&type=jpg&filename=${encodeURIComponent(`${cleanUser}_profile_${w}x${h}.jpg`)}`,
-      directUrl: bestAvatarUrl,
-      imageUrl: bestAvatarUrl,
-      imageDownloadUrl: `/api/v1/stream?url=${encodeURIComponent(bestAvatarUrl)}&type=jpg&filename=${encodeURIComponent(`${cleanUser}_profile_${w}x${h}.jpg`)}`,
-      extension: "jpg",
-      quality: isHd
-        ? `Original HD (${w}×${h}${formattedSize ? ` • ${formattedSize}` : ""})`
-        : `Profile Photo (${w}×${h})`,
-      width: w,
-      height: h,
-      formattedSize,
-    };
-
-    return {
-      id: `profile_${cleanUser}`,
-      shortcode: cleanUser,
-      type: "profile",
-      caption: cleanCaption,
-      author: {
-        username: cleanUser,
-        fullName: cleanFullName,
-        avatarUrl: bestAvatarUrl,
-      },
-      media: [mediaItem],
+    return buildProfileResult({
+      cleanUser,
+      avatarUrl: bestAvatarUrl,
+      isHd,
+      width: isHd ? 1080 : 150,
+      height: isHd ? 1080 : 150,
       sourceUrl,
-      timestamp: Math.floor(Date.now() / 1000),
-    };
+      fullName: cleanFullName,
+      caption: cleanCaption,
+    });
   } catch (err) {
     console.error("Profile extraction failed:", err);
     return null;
+  } finally {
+    clearTimeout(timeoutId);
   }
 }

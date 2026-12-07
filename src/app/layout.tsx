@@ -14,7 +14,10 @@ const rawGoogleVerification =
 const googleVerificationToken = rawGoogleVerification.replace(/^google-site-verification=/, "");
 
 export const viewport: Viewport = {
-  themeColor: "#fafaf9",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#fafaf9" },
+    { media: "(prefers-color-scheme: dark)", color: "#09090d" },
+  ],
   width: "device-width",
   initialScale: 1,
   maximumScale: 5,
@@ -22,20 +25,35 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
+  category: "utilities",
   title: {
     default: "Instagram Downloader — Save Public Reels, Videos, and Photos",
     template: "%s | IgWorld",
   },
   description:
-    "Free Instagram downloader for public Reels, videos, photos, carousels, and stories. Paste a link, including instagram.com/share/ links. No login.",
+    "Free no-login Instagram downloader (IG downloader) for public Reels, videos, photos, carousels, stories, highlights, and profile pictures (DP). Supports instagram.com/share/ links.",
   keywords: [
+    "instagram downloader",
+    "ig downloader",
+    "insta video downloader",
+    "download instagram reels with audio",
+    "save instagram story anonymously",
+    "instagram carousel downloader",
+    "instagram profile picture downloader hd",
+    "instagram share link downloader",
     "instagram downloader",
     "download instagram reels",
     "save instagram story",
     "instagram video downloader",
+    "ig downloader",
+    "insta video downloader",
+    "download instagram reels with audio",
+    "save instagram story anonymously",
     "instagram carousel downloader",
     "instagram profile picture hd",
     "reels downloader online",
+    "instagram profile picture downloader hd",
+    "instagram share link downloader",
   ],
   authors: [{ name: "IgWorld Team" }],
   creator: "IgWorld",
@@ -104,8 +122,6 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
-        <link rel="manifest" href="/manifest.json" />
-        <link rel="apple-touch-icon" href="/icons/icon-192.png" />
         {ADSENSE_CLIENT_ID && (
           <Script
             id="google-adsense"

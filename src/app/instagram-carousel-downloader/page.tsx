@@ -1,21 +1,13 @@
-import type { Metadata } from "next";
 import { ToolPageTemplate } from "@/components/tool/ToolPageTemplate";
 import { TOOLS } from "@/lib/constants";
+import { buildPageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
+export const metadata = buildPageMetadata({
   title: TOOLS.carousel.title,
   description: TOOLS.carousel.metaDescription,
+  path: `/${TOOLS.carousel.slug}`,
   keywords: TOOLS.carousel.keywords,
-  alternates: {
-    canonical: `/${TOOLS.carousel.slug}`,
-  },
-  openGraph: {
-    title: TOOLS.carousel.title,
-    description: TOOLS.carousel.metaDescription,
-    url: `/${TOOLS.carousel.slug}`,
-    type: "website",
-  },
-};
+});
 
 export default function CarouselDownloaderPage() {
   const tool = TOOLS.carousel;
@@ -29,24 +21,21 @@ export default function CarouselDownloaderPage() {
             Download Multi-Photo &amp; Video Instagram Carousels
           </h2>
           <p>
-            Carousel posts—also known as slide or album posts—allow creators to publish up to 10 or 20 photos and video snippets in a single swipeable feed entry. Typical downloader tools only detect the first photo in the album, leaving users unable to access subsequent slides.
+            Instagram carousel posts combine multiple photos and video clips in a single swipeable post. IgWorld inspects the post payload, displays every extracted slide in both a keyboard/swipe slider and a grid overview, and lets you download individual slides or save all extracted slides sequentially with one click.
           </p>
-          <p>
-            Our <strong>Instagram Carousel Downloader</strong> solves this limitation by deep-inspecting the parent post node and parsing every child slide. You can preview each individual slide using our interactive carousel slider, download slides one-by-one, or click <strong>Download All</strong> to save the entire collection in sequential order.
-          </p>
-          <div className="p-4 rounded-xl border border-blue-500/30 bg-blue-500/10 text-blue-700 dark:text-blue-300 text-sm space-y-2">
+          <div className="p-4 rounded-xl border border-blue-500/30 bg-blue-500/10 text-blue-800 dark:text-blue-300 text-sm space-y-2">
             <h4 className="font-bold flex items-center gap-2">
-              💡 Carousel Extraction Note
+              Carousel Availability in Public Mode
             </h4>
             <p>
-              In unauthenticated public mode, Instagram&apos;s embed endpoints expose the primary slide directly. When full album nodes are available through crawler payloads or configured session interfaces, each individual photo and video slide is parsed and presented for sequential download.
+              When Instagram&apos;s public post payload exposes all child slides, every photo and video slide is parsed and listed for download. On posts where Instagram&apos;s anonymous embed only exposes the primary slide, that lead media item is still returned.
             </p>
           </div>
           <h3 className="text-xl font-bold text-[var(--text-primary)] pt-2">
-            Handling Mixed Media Formats
+            Mixed Photo &amp; Video Slides
           </h3>
           <p>
-            Modern Instagram carousels often combine both still images and moving video clips in a single sequence. Our intelligent extraction pipeline identifies each slide&apos;s format independently, formatting photos as JPEGs and clips as MP4 videos automatically.
+            Each slide in a carousel is checked independently: image slides save as JPG and video slides save as MP4, named sequentially with slide numbers so your album stays in order.
           </p>
         </>
       }

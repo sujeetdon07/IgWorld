@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import dynamic from "next/dynamic";
 import {
   CheckCircle2,
   ArrowDownToLine,
@@ -17,7 +18,11 @@ import {
   Music2
 } from "lucide-react";
 import { ExtractedMediaData } from "@/lib/types/api";
-import { CarouselSlider } from "./CarouselSlider";
+
+const CarouselSlider = dynamic(
+  () => import("./CarouselSlider").then((mod) => mod.CarouselSlider),
+  { ssr: false }
+);
 
 interface ResultCardProps {
   data: ExtractedMediaData;
@@ -102,6 +107,7 @@ export function ResultCard({ data, onReset }: ResultCardProps) {
             <img
               src={authorAvatarSrc}
               alt={cleanUsername}
+              decoding="async"
               referrerPolicy="no-referrer"
               crossOrigin="anonymous"
               onError={handleAvatarError}
@@ -181,6 +187,7 @@ export function ResultCard({ data, onReset }: ResultCardProps) {
               poster={primaryMedia.thumbnailUrl}
               controls
               playsInline
+              preload="metadata"
               className="w-full h-full object-contain"
             />
           </div>
@@ -309,6 +316,7 @@ export function ResultCard({ data, onReset }: ResultCardProps) {
                 <img
                   src={previewSrc}
                   alt={`Original profile photo of @${cleanUsername}`}
+                  decoding="async"
                   referrerPolicy="no-referrer"
                   crossOrigin="anonymous"
                   onLoad={() => setIsImgLoading(false)}
@@ -319,6 +327,7 @@ export function ResultCard({ data, onReset }: ResultCardProps) {
                 <img
                   src={previewSrc}
                   alt={`Circle profile avatar of @${cleanUsername}`}
+                  decoding="async"
                   referrerPolicy="no-referrer"
                   crossOrigin="anonymous"
                   onLoad={() => setIsImgLoading(false)}
@@ -330,6 +339,7 @@ export function ResultCard({ data, onReset }: ResultCardProps) {
               <img
                 src={previewSrc}
                 alt="Instagram media content preview"
+                decoding="async"
                 referrerPolicy="no-referrer"
                 crossOrigin="anonymous"
                 onLoad={() => setIsImgLoading(false)}

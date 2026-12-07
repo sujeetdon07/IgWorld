@@ -14,6 +14,7 @@ interface LoggedOutSession {
 }
 
 let cachedSession: LoggedOutSession | null = null;
+let inFlightSessionPromise: Promise<LoggedOutSession | null> | null = null;
 
 function mergeCookies(existing: string, setCookie: string[]): string {
   const jar = new Map<string, string>();
@@ -31,26 +32,33 @@ function mergeCookies(existing: string, setCookie: string[]): string {
 
 async function getLoggedOutSession(): Promise<LoggedOutSession | null> {
   if (cachedSession && cachedSession.expires > Date.now()) return cachedSession;
+  if (inFlightSessionPromise) return inFlightSessionPromise;
 
-  const response = await getBrowserClient().fetch("https://www.instagram.com/");
-  const html = await response.text();
-  const lsd =
-    html.match(/"LSD",\[\],\{"token":"([^"]+)"/)?.[1] ||
-    html.match(/"lsd":"([^"]+)"/)?.[1] ||
-    "";
-  const setCookie = response.headers.getSetCookie?.() || [];
-  const cookie = mergeCookies("", setCookie);
-  const csrf = cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/)?.[1] || "";
+  inFlightSessionPromise = (async () => {
+    const response = await getBrowserClient().fetch("https://www.instagram.com/");
+    const html = await response.text();
+    const lsd =
+      html.match(/"LSD",\[\],\{"token":"([^"]+)"/)?.[1] ||
+      html.match(/"lsd":"([^"]+)"/)?.[1] ||
+      "";
+    const setCookie = response.headers.getSetCookie?.() || [];
+    const cookie = mergeCookies("", setCookie);
+    const csrf = cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/)?.[1] || "";
 
-  if (!lsd || !csrf) return null;
+    if (!lsd || !csrf) return null;
 
-  cachedSession = {
-    lsd,
-    cookie,
-    csrf,
-    expires: Date.now() + 90_000,
-  };
-  return cachedSession;
+    cachedSession = {
+      lsd,
+      cookie,
+      csrf,
+      expires: Date.now() + 90_000,
+    };
+    return cachedSession;
+  })().finally(() => {
+    inFlightSessionPromise = null;
+  });
+
+  return inFlightSessionPromise;
 }
 
 /**

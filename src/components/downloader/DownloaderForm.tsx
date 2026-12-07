@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo, useCallback } from "react";
+import dynamic from "next/dynamic";
 import {
   Clipboard,
   X,
@@ -13,8 +14,59 @@ import {
 } from "lucide-react";
 import { normalizePastedInstagramInput } from "@/lib/instagramLinks";
 import { ExtractedMediaData, ExtractionErrorCode, ToolType } from "@/lib/types/api";
-import { ResultCard } from "./ResultCard";
 import { ToolTabs } from "./ToolTabs";
+
+const ResultCard = dynamic(
+  () => import("./ResultCard").then((mod) => mod.ResultCard),
+  { ssr: false }
+);
+
+const SYSTEM_KEYWORDS = new Set([
+  "explore",
+  "direct",
+  "stories",
+  "reel",
+  "reels",
+  "tv",
+  "p",
+  "s",
+  "share",
+  "accounts",
+  "about",
+  "legal",
+  "developer",
+  "privacy",
+  "terms",
+]);
+
+function LoadingProgressBar() {
+  const [progress, setProgress] = useState(35);
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setProgress((prev) => (prev < 90 ? prev + 15 : prev));
+    }, 350);
+    return () => clearInterval(interval);
+  }, []);
+
+  return (
+    <div className="product-card p-4 space-y-2.5 animate-in fade-in duration-150">
+      <div className="flex items-center justify-between text-xs sm:text-sm">
+        <div className="flex items-center gap-2 text-[var(--text-primary)] font-medium">
+          <Loader2 className="w-4 h-4 animate-spin text-[#e1306c] stroke-[2]" />
+          <span>Fetching media stream directly from Instagram...</span>
+        </div>
+        <span className="font-mono text-xs text-[var(--text-muted)]">Resolving CDN</span>
+      </div>
+      <div className="w-full bg-[var(--bg-subtle)] rounded-full h-1.5 overflow-hidden">
+        <div
+          className="bg-[#e1306c] h-1.5 transition-all duration-300 ease-out rounded-full"
+          style={{ width: `${progress}%` }}
+        />
+      </div>
+    </div>
+  );
+}
 
 interface DownloaderFormProps {
   toolType?: ToolType;
@@ -53,20 +105,12 @@ function extractAccountUsername(inputUrl: string): string | null {
   const match = lower.match(/(?:https?:\/\/)?(?:www\.)?instagram\.com\/([a-zA-Z0-9_.-]{1,30})\/?(?:[?#].*)?$/);
   if (match) {
     const candidate = match[1];
-    const systemKeywords = new Set([
-      "explore", "direct", "stories", "reel", "reels", "tv", "p", "s", "share",
-      "accounts", "about", "legal", "developer", "privacy", "terms",
-    ]);
-    if (!systemKeywords.has(candidate)) return candidate;
+    if (!SYSTEM_KEYWORDS.has(candidate)) return candidate;
   }
 
   // Bare username pattern (no slashes, spaces, or dots)
   if (/^[a-zA-Z0-9_.-]{1,30}$/.test(trimmed) && !trimmed.includes("/") && !trimmed.includes(".")) {
-    const systemKeywords = new Set([
-      "explore", "direct", "stories", "reel", "reels", "tv", "p", "s", "share",
-      "accounts", "about", "legal", "developer", "privacy", "terms",
-    ]);
-    if (!systemKeywords.has(lower)) return trimmed;
+    if (!SYSTEM_KEYWORDS.has(lower)) return trimmed;
   }
 
   return null;
@@ -106,7 +150,6 @@ export function DownloaderForm({
   const [activeTool, setActiveTool] = useState<ToolType>(toolType);
   const [url, setUrl] = useState("");
   const [isLoading, setIsLoading] = useState(false);
-  const [loadingProgress, setLoadingProgress] = useState(25);
   const [resultData, setResultData] = useState<ExtractedMediaData | null>(null);
   const [error, setError] = useState<{
     code?: ExtractionErrorCode;
@@ -115,6 +158,7 @@ export function DownloaderForm({
   } | null>(null);
 
   const inputRef = useRef<HTMLInputElement>(null);
+  const abortControllerRef = useRef<AbortController | null>(null);
 
   const [prevToolProp, setPrevToolProp] = useState(toolType);
   if (prevToolProp !== toolType) {
@@ -122,19 +166,16 @@ export function DownloaderForm({
     setActiveTool(toolType);
   }
 
-  // Progress simulation during media extraction
   useEffect(() => {
-    if (!isLoading) return;
-    const interval = setInterval(() => {
-      setLoadingProgress((prev) => (prev < 90 ? prev + 15 : prev));
-    }, 350);
-    return () => clearInterval(interval);
-  }, [isLoading]);
+    return () => {
+      abortControllerRef.current?.abort();
+    };
+  }, []);
 
-  const handleSelectTab = (tab: ToolType) => {
+  const handleSelectTab = useCallback((tab: ToolType) => {
     setActiveTool(tab);
     setError(null);
-  };
+  }, []);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = e.target.value;
@@ -169,12 +210,15 @@ export function DownloaderForm({
     }
   };
 
-  const handleClear = () => {
+  const handleClear = useCallback(() => {
+    abortControllerRef.current?.abort();
+    abortControllerRef.current = null;
+    setIsLoading(false);
     setUrl("");
     setError(null);
     setResultData(null);
     inputRef.current?.focus();
-  };
+  }, []);
 
   const handleSubmit = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
@@ -190,24 +234,29 @@ export function DownloaderForm({
       return;
     }
 
+    // Abort any previous in-flight request
+    abortControllerRef.current?.abort();
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
+    // Preload ResultCard chunk in parallel with API fetch
+    void import("./ResultCard");
+
     // Auto-detect profile handle vs media link
     const username = extractAccountUsername(cleanUrl);
-    let effectiveType = activeTool;
-    if (username) {
-      effectiveType = "profile";
-    } else {
-      effectiveType = detectInstagramToolType(cleanUrl, activeTool);
-    }
+    const effectiveType = username
+      ? "profile"
+      : detectInstagramToolType(cleanUrl, activeTool);
 
     setIsLoading(true);
     setError(null);
     setResultData(null);
-    setLoadingProgress(35);
 
     try {
       const response = await fetch("/api/v1/download", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
         body: JSON.stringify({
           url: cleanUrl,
           type: effectiveType,
@@ -216,6 +265,7 @@ export function DownloaderForm({
       });
 
       const resJson = await response.json();
+      if (controller.signal.aborted) return;
 
       if (!response.ok || !resJson.success) {
         const errCode = resJson.error?.code as ExtractionErrorCode;
@@ -250,18 +300,21 @@ export function DownloaderForm({
       } else {
         setResultData(resJson.data);
       }
-    } catch {
+    } catch (err: unknown) {
+      if (err instanceof DOMException && err.name === "AbortError") return;
       setError({
         message: "Unable to reach the media service.",
         suggestion: "Please check your network connection and try again.",
       });
     } finally {
-      setIsLoading(false);
-      setLoadingProgress(25);
+      if (abortControllerRef.current === controller) {
+        setIsLoading(false);
+        abortControllerRef.current = null;
+      }
     }
   };
 
-  const detectedUser = extractAccountUsername(url);
+  const detectedUser = useMemo(() => extractAccountUsername(url), [url]);
 
   return (
     <div className="w-full max-w-[840px] mx-auto space-y-4">
@@ -358,23 +411,7 @@ export function DownloaderForm({
       </div>
 
       {/* Loading Bar State */}
-      {isLoading && (
-        <div className="product-card p-4 space-y-2.5 animate-in fade-in duration-150">
-          <div className="flex items-center justify-between text-xs sm:text-sm">
-            <div className="flex items-center gap-2 text-[var(--text-primary)] font-medium">
-              <Loader2 className="w-4 h-4 animate-spin text-[#e1306c] stroke-[2]" />
-              <span>Fetching media stream directly from Instagram...</span>
-            </div>
-            <span className="font-mono text-xs text-[var(--text-muted)]">Resolving CDN</span>
-          </div>
-          <div className="w-full bg-[var(--bg-subtle)] rounded-full h-1.5 overflow-hidden">
-            <div
-              className="bg-[#e1306c] h-1.5 transition-all duration-300 ease-out rounded-full"
-              style={{ width: `${loadingProgress}%` }}
-            />
-          </div>
-        </div>
-      )}
+      {isLoading && <LoadingProgressBar />}
 
       {/* Error Message Card */}
       {error && !isLoading && (

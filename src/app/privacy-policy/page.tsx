@@ -1,22 +1,13 @@
-import type { Metadata } from "next";
 import { Breadcrumbs } from "@/components/seo/Breadcrumbs";
 import { Lock, Server } from "lucide-react";
+import { buildPageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
+export const metadata = buildPageMetadata({
   title: "Privacy Policy",
   description:
     "Learn about IgWorld's privacy policy. We do not store media files, collect personal credentials, or track user downloads.",
-  alternates: {
-    canonical: "/privacy-policy",
-  },
-  openGraph: {
-    title: "Privacy Policy",
-    description:
-      "Learn about IgWorld's privacy policy. We do not store media files, collect personal credentials, or track user downloads.",
-    url: "/privacy-policy",
-    type: "website",
-  },
-};
+  path: "/privacy-policy",
+});
 
 export default function PrivacyPolicyPage() {
   return (

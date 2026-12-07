@@ -35,12 +35,17 @@ export class MemoryCache implements ICacheStore {
       return null;
     }
 
+    // Refresh insertion order for true LRU eviction
+    this.cache.delete(key);
+    this.cache.set(key, entry);
     return entry.data;
   }
 
   set(key: string, data: ExtractedMediaData, ttlMs = this.defaultTtlMs): void {
-    // LRU-style eviction if max capacity reached
-    if (this.cache.size >= this.maxItems) {
+    if (this.cache.has(key)) {
+      this.cache.delete(key);
+    } else if (this.cache.size >= this.maxItems) {
+      // LRU eviction: oldest entry in Map iteration order
       const oldestKey = this.cache.keys().next().value;
       if (oldestKey) this.cache.delete(oldestKey);
     }

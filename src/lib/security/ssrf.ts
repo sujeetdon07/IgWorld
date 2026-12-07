@@ -128,6 +128,92 @@ export interface SsrfValidationResult {
   error?: string;
 }
 
+const DNS_CACHE_TTL_MS = 60_000;
+const DNS_CACHE_MAX_ITEMS = 500;
+
+interface DnsCheckOutcome {
+  safe: boolean;
+  error?: string;
+  timedOut?: boolean;
+}
+
+interface DnsCacheEntry extends DnsCheckOutcome {
+  expiresAt: number;
+}
+
+const dnsValidationCache = new Map<string, DnsCacheEntry>();
+const inFlightDnsChecks = new Map<string, Promise<DnsCheckOutcome>>();
+
+async function verifyHostDnsPublic(hostname: string, timeoutMs?: number): Promise<DnsCheckOutcome> {
+  const cached = dnsValidationCache.get(hostname);
+  if (cached) {
+    if (Date.now() <= cached.expiresAt) {
+      return { safe: cached.safe, error: cached.error };
+    }
+    dnsValidationCache.delete(hostname);
+  }
+
+  const existing = inFlightDnsChecks.get(hostname);
+  if (existing) return existing;
+
+  const checkPromise = (async (): Promise<DnsCheckOutcome> => {
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const lookupPromise = dns.promises.lookup(hostname, { all: true });
+      const addresses = timeoutMs
+        ? await Promise.race([
+            lookupPromise,
+            new Promise<never>((_, reject) => {
+              timeoutId = setTimeout(() => reject(new Error("DNS_TIMEOUT")), timeoutMs);
+            }),
+          ])
+        : await lookupPromise;
+
+      for (const record of addresses) {
+        if (isPrivateOrReservedIp(record.address)) {
+          const outcome: DnsCheckOutcome = {
+            safe: false,
+            error: `Forbidden destination address: ${hostname} resolved to an internal IP (${record.address}).`,
+          };
+          if (dnsValidationCache.size >= DNS_CACHE_MAX_ITEMS) {
+            const oldest = dnsValidationCache.keys().next().value;
+            if (oldest) dnsValidationCache.delete(oldest);
+          }
+          dnsValidationCache.set(hostname, {
+            ...outcome,
+            expiresAt: Date.now() + DNS_CACHE_TTL_MS,
+          });
+          return outcome;
+        }
+      }
+
+      const outcome: DnsCheckOutcome = { safe: true };
+      if (dnsValidationCache.size >= DNS_CACHE_MAX_ITEMS) {
+        const oldest = dnsValidationCache.keys().next().value;
+        if (oldest) dnsValidationCache.delete(oldest);
+      }
+      dnsValidationCache.set(hostname, {
+        ...outcome,
+        expiresAt: Date.now() + DNS_CACHE_TTL_MS,
+      });
+      return outcome;
+    } catch (err: unknown) {
+      if (err instanceof Error && err.message === "DNS_TIMEOUT") {
+        return { safe: false, timedOut: true, error: "DNS_TIMEOUT" };
+      }
+      const message = err instanceof Error ? err.message : "Unknown error";
+      return { safe: false, error: message };
+    } finally {
+      if (timeoutId !== undefined) clearTimeout(timeoutId);
+    }
+  })().finally(() => {
+    inFlightDnsChecks.delete(hostname);
+  });
+
+  inFlightDnsChecks.set(hostname, checkPromise);
+  return checkPromise;
+}
+
 /**
  * Validates URLs submitted for Instagram media extraction
  */
@@ -202,20 +288,15 @@ export async function validateSafeInstagramUrl(rawUrl: string): Promise<SsrfVali
     };
   }
 
-  // Comprehensive DNS Resolution check (resolves ALL A and AAAA records)
-  try {
-    const addresses = await dns.promises.lookup(hostname, { all: true });
-    for (const record of addresses) {
-      if (isPrivateOrReservedIp(record.address)) {
-        return {
-          isValid: false,
-          error: `Forbidden destination address: ${hostname} resolved to an internal IP (${record.address}).`,
-        };
-      }
-    }
-  } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Unknown error";
-    return { isValid: false, error: `DNS lookup failed for ${hostname}: ${message}` };
+  // Comprehensive DNS Resolution check (resolves ALL A and AAAA records, cached 60s)
+  const dnsResult = await verifyHostDnsPublic(hostname);
+  if (!dnsResult.safe) {
+    return {
+      isValid: false,
+      error: dnsResult.error?.startsWith("Forbidden destination address")
+        ? dnsResult.error
+        : `DNS lookup failed for ${hostname}: ${dnsResult.error || "Unknown error"}`,
+    };
   }
 
   // Strip tracking and telemetry parameters
@@ -265,25 +346,18 @@ export async function validateSafeCdnUrl(rawUrl: string): Promise<SsrfValidation
     return { isValid: false, error: "Forbidden stream source host." };
   }
 
-  // DNS validation for CDN target with timeout guard
-  try {
-    const lookupPromise = dns.promises.lookup(hostname, { all: true });
-    const timeoutPromise = new Promise<never>((_, reject) =>
-      setTimeout(() => reject(new Error("DNS_TIMEOUT")), 2500)
-    );
-    const addresses = await Promise.race([lookupPromise, timeoutPromise]);
-    for (const record of addresses) {
-      if (isPrivateOrReservedIp(record.address)) {
-        return { isValid: false, error: "CDN host resolved to an internal IP." };
-      }
-    }
-  } catch (err: unknown) {
-    if (err instanceof Error && err.message === "DNS_TIMEOUT") {
+  // DNS validation for CDN target with timeout guard (cached 60s)
+  const dnsResult = await verifyHostDnsPublic(hostname, 2500);
+  if (!dnsResult.safe) {
+    if (dnsResult.timedOut) {
       // CDN host matched approved list; allow fallback if DNS times out on slow resolver
       return {
         isValid: true,
         sanitizedUrl: parsed.toString(),
       };
+    }
+    if (dnsResult.error?.startsWith("Forbidden destination address")) {
+      return { isValid: false, error: "CDN host resolved to an internal IP." };
     }
     return { isValid: false, error: "DNS resolution failed for CDN target." };
   }
@@ -301,17 +375,22 @@ export async function validateSafeCdnUrl(rawUrl: string): Promise<SsrfValidation
 export async function safeFetchWithRedirects(
   initialUrl: string,
   options: RequestInit = {},
-  maxRedirects = 3
+  maxRedirects = 3,
+  skipInitialValidation = false
 ): Promise<Response> {
   let currentUrl = initialUrl;
   let redirectsRemaining = maxRedirects;
+  let isFirstHop = true;
 
   while (redirectsRemaining >= 0) {
-    // Validate target URL before every hop
-    const check = await validateSafeCdnUrl(currentUrl);
-    if (!check.isValid || !check.sanitizedUrl) {
-      throw new Error(`SSRF Blocked on redirect target: ${check.error || "Disallowed URL"}`);
+    // Validate target URL before every hop (optionally skip hop 0 if caller just validated)
+    if (!(isFirstHop && skipInitialValidation)) {
+      const check = await validateSafeCdnUrl(currentUrl);
+      if (!check.isValid || !check.sanitizedUrl) {
+        throw new Error(`SSRF Blocked on redirect target: ${check.error || "Disallowed URL"}`);
+      }
     }
+    isFirstHop = false;
 
     const response = await fetch(currentUrl, {
       ...options,
@@ -324,6 +403,8 @@ export async function safeFetchWithRedirects(
       if (!location) {
         return response;
       }
+
+      void response.body?.cancel().catch(() => {});
 
       // Resolve relative redirects against current URL
       const nextUrl = new URL(location, currentUrl).toString();

@@ -17,7 +17,7 @@ export async function GET(request: NextRequest) {
   const corsHeaders = getCorsHeaders(request);
 
   try {
-    const { searchParams } = new URL(request.url);
+    const searchParams = request.nextUrl.searchParams;
     const targetUrl = searchParams.get("url");
     const rawFilename = searchParams.get("filename") || "instagram_media";
     const requestedType = searchParams.get("type") || "mp4";
@@ -62,13 +62,15 @@ export async function GET(request: NextRequest) {
           headers: upstreamHeaders,
           signal: controller.signal,
         },
-        3
+        3,
+        true
       );
     } finally {
       clearTimeout(timeoutId);
     }
 
     if (!upstreamRes.ok && upstreamRes.status !== 206) {
+      void upstreamRes.body?.cancel().catch(() => {});
       return NextResponse.json(
         { error: `Upstream media source returned HTTP ${upstreamRes.status}.` },
         { status: 502, headers: corsHeaders }
@@ -80,6 +82,7 @@ export async function GET(request: NextRequest) {
     if (upstreamContentLength) {
       const lengthBytes = parseInt(upstreamContentLength, 10);
       if (!isNaN(lengthBytes) && lengthBytes > MAX_STREAM_BYTES) {
+        void upstreamRes.body?.cancel().catch(() => {});
         return NextResponse.json(
           { error: "Requested media exceeds maximum allowable file size." },
           { status: 413, headers: corsHeaders }
@@ -112,6 +115,7 @@ export async function GET(request: NextRequest) {
     responseHeaders.set("Content-Disposition", dispositionHeader);
     responseHeaders.set("Cache-Control", "public, max-age=7200, s-maxage=7200");
     responseHeaders.set("Accept-Ranges", "bytes");
+    responseHeaders.set("X-Content-Type-Options", "nosniff");
 
     if (upstreamContentLength) {
       responseHeaders.set("Content-Length", upstreamContentLength);

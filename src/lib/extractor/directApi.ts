@@ -1,5 +1,8 @@
 import { ExtractedMediaData, MediaItem } from "../types/api";
 
+const SESSION_USER_AGENT =
+  "Instagram 219.0.0.12.117 Android (29/10; 480dpi; 1080x2137; samsung; SM-G973F; beyond1; exynos9820; en_US; 340369965)";
+
 /**
  * Converts Instagram alphanumeric shortcode to BigInt numeric Media ID,
  * or preserves numeric Media ID if already digits.
@@ -22,45 +25,109 @@ export function shortcodeToMediaId(shortcode: string): string {
 }
 
 let sessionRotationIndex = 0;
+let cachedEnvRaw: string | undefined;
+let cachedEnvTokens: string[] = [];
+
+function parseCleanSessionTokens(rawSession: string): string[] {
+  return rawSession
+    .split(",")
+    .map((s) => s.trim().replace(/^["']|["']$/g, ""))
+    .map((s) => s.replace(/sessionid=/gi, "").split(/[;,]/)[0].trim())
+    .filter(Boolean);
+}
 
 /**
- * Returns session headers â€” from an explicit override first, then from the server environment pool.
+ * Returns session headers — from an explicit override first, then from the server environment pool.
  * Supports rotating across multiple worker accounts (comma-separated tokens).
  */
 export function getInstagramSessionHeaders(
   sessionOverride?: string | null
 ): Record<string, string> | null {
-  const rawSession =
-    sessionOverride ||
-    process.env.INSTAGRAM_SESSION_ID ||
-    process.env.INSTAGRAM_SESSION_IDS ||
-    process.env.INSTAGRAM_COOKIE;
+  let cleanToken: string | undefined;
 
-  if (!rawSession || !rawSession.trim()) return null;
+  if (sessionOverride && sessionOverride.trim()) {
+    const tokens = parseCleanSessionTokens(sessionOverride);
+    if (tokens.length === 0) return null;
+    cleanToken = tokens[sessionRotationIndex % tokens.length];
+    sessionRotationIndex = (sessionRotationIndex + 1) % tokens.length;
+  } else {
+    const rawEnv =
+      process.env.INSTAGRAM_SESSION_ID ||
+      process.env.INSTAGRAM_SESSION_IDS ||
+      process.env.INSTAGRAM_COOKIE ||
+      "";
+    if (!rawEnv.trim()) return null;
 
-  // Split multiple comma-separated worker sessions if configured in pool
-  const sessions = rawSession
-    .split(",")
-    .map((s) => s.trim().replace(/^["']|["']$/g, ""))
-    .filter(Boolean);
+    if (rawEnv !== cachedEnvRaw) {
+      cachedEnvRaw = rawEnv;
+      cachedEnvTokens = parseCleanSessionTokens(rawEnv);
+    }
 
-  if (sessions.length === 0) return null;
+    if (cachedEnvTokens.length === 0) return null;
+    cleanToken = cachedEnvTokens[sessionRotationIndex % cachedEnvTokens.length];
+    sessionRotationIndex = (sessionRotationIndex + 1) % cachedEnvTokens.length;
+  }
 
-  // Round-robin rotation across active worker accounts
-  const selectedSession = sessions[sessionRotationIndex % sessions.length];
-  sessionRotationIndex = (sessionRotationIndex + 1) % sessions.length;
-
-  // Format clean cookie header
-  const cleanToken = selectedSession.replace(/sessionid=/gi, "").split(/[;,]/)[0].trim();
   if (!cleanToken) return null;
 
   return {
-    "User-Agent":
-      "Instagram 219.0.0.12.117 Android (29/10; 480dpi; 1080x2137; samsung; SM-G973F; beyond1; exynos9820; en_US; 340369965)",
+    "User-Agent": SESSION_USER_AGENT,
     "X-IG-App-ID": "936619743392459",
     Cookie: `sessionid=${cleanToken};`,
     Accept: "*/*",
   };
+}
+
+async function fetchJsonWithTimeout<T = Record<string, unknown>>(
+  url: string,
+  init: RequestInit,
+  timeoutMs: number,
+  externalSignal?: AbortSignal
+): Promise<T | null> {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+  const onExternalAbort = () => controller.abort();
+  externalSignal?.addEventListener("abort", onExternalAbort, { once: true });
+
+  try {
+    const response = await fetch(url, { ...init, signal: controller.signal });
+    if (!response.ok) {
+      void response.body?.cancel().catch(() => {});
+      return null;
+    }
+    return (await response.json()) as T;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timeoutId);
+    externalSignal?.removeEventListener("abort", onExternalAbort);
+  }
+}
+
+async function fetchTextWithTimeout(
+  url: string,
+  init: RequestInit,
+  timeoutMs: number,
+  externalSignal?: AbortSignal
+): Promise<string | null> {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+  const onExternalAbort = () => controller.abort();
+  externalSignal?.addEventListener("abort", onExternalAbort, { once: true });
+
+  try {
+    const response = await fetch(url, { ...init, signal: controller.signal });
+    if (!response.ok) {
+      void response.body?.cancel().catch(() => {});
+      return null;
+    }
+    return await response.text();
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timeoutId);
+    externalSignal?.removeEventListener("abort", onExternalAbort);
+  }
 }
 
 export interface InstagramRawItem {
@@ -119,20 +186,26 @@ export function parseInstagramApiItem(
 
   if (!videoUrl && !imageUrl) return null;
 
-  const primaryUrl = isVideo && videoUrl ? videoUrl : (imageUrl || "");
+  const primaryUrl = isVideo && videoUrl ? videoUrl : imageUrl || "";
   const ext = isVideo ? "mp4" : "jpg";
-  const itemId = item.pk || item.id || (slideIndex !== undefined ? `${fallbackShortcode}_${slideIndex + 1}` : fallbackShortcode);
-  const filename = slideIndex !== undefined
-    ? `instagram_${fallbackShortcode}_slide_${slideIndex + 1}.${ext}`
-    : `instagram_${itemId}.${ext}`;
+  const itemId =
+    item.pk ||
+    item.id ||
+    (slideIndex !== undefined ? `${fallbackShortcode}_${slideIndex + 1}` : fallbackShortcode);
+  const filename =
+    slideIndex !== undefined
+      ? `instagram_${fallbackShortcode}_slide_${slideIndex + 1}.${ext}`
+      : `instagram_${itemId}.${ext}`;
 
   const hasImage = isVideo && Boolean(imageUrl);
-  const imageFilename = slideIndex !== undefined
-    ? `instagram_${fallbackShortcode}_slide_${slideIndex + 1}_photo.jpg`
-    : `instagram_${itemId}_photo.jpg`;
-  const imageDownloadUrl = hasImage && imageUrl
-    ? `/api/v1/stream?url=${encodeURIComponent(imageUrl)}&type=jpg&filename=${encodeURIComponent(imageFilename)}`
-    : undefined;
+  const imageFilename =
+    slideIndex !== undefined
+      ? `instagram_${fallbackShortcode}_slide_${slideIndex + 1}_photo.jpg`
+      : `instagram_${itemId}_photo.jpg`;
+  const imageDownloadUrl =
+    hasImage && imageUrl
+      ? `/api/v1/stream?url=${encodeURIComponent(imageUrl)}&type=jpg&filename=${encodeURIComponent(imageFilename)}`
+      : undefined;
 
   return {
     id: itemId.toString(),
@@ -164,19 +237,7 @@ export async function extractWithSession(
     const mediaId = shortcodeToMediaId(shortcode);
     const apiUrl = `https://i.instagram.com/api/v1/media/${mediaId}/info/`;
 
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 7000);
-
-    const response = await fetch(apiUrl, {
-      signal: controller.signal,
-      headers,
-    });
-
-    clearTimeout(timeoutId);
-
-    if (!response.ok) return null;
-
-    const data = await response.json();
+    const data = await fetchJsonWithTimeout<{ items?: InstagramRawItem[] }>(apiUrl, { headers }, 7000);
     const item = data?.items?.[0];
     if (!item) return null;
 
@@ -247,27 +308,14 @@ export async function fetchReelsMedia(
   const headers = getInstagramSessionHeaders(sessionOverride);
   if (!headers || reelIds.length === 0) return null;
 
-  try {
-    const query = reelIds.map((id) => encodeURIComponent(id)).join(",");
-    const apiUrl = `https://i.instagram.com/api/v1/feed/reels_media/?reel_ids=${query}`;
-
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 8000);
-
-    const response = await fetch(apiUrl, {
-      signal: controller.signal,
-      headers,
-    });
-
-    clearTimeout(timeoutId);
-
-    if (!response.ok) return null;
-
-    const data = await response.json();
-    return data?.reels || null;
-  } catch {
-    return null;
-  }
+  const query = reelIds.map((id) => encodeURIComponent(id)).join(",");
+  const apiUrl = `https://i.instagram.com/api/v1/feed/reels_media/?reel_ids=${query}`;
+  const data = await fetchJsonWithTimeout<{ reels?: Record<string, InstagramReelTray> }>(
+    apiUrl,
+    { headers },
+    7500
+  );
+  return data?.reels || null;
 }
 
 /**
@@ -284,106 +332,82 @@ export async function fetchUserInfo(
   const cleanUser = username.replace(/^[@"“”]+/, "").replace(/["“”]+$/, "").trim();
 
   // 1. Try web_profile_info first with session headers (most direct and complete)
-  try {
-    const apiUrl = `https://www.instagram.com/api/v1/users/web_profile_info/?username=${encodeURIComponent(cleanUser)}`;
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 8000);
-
-    const response = await fetch(apiUrl, {
-      signal: controller.signal,
+  const webData = await fetchJsonWithTimeout<{ data?: { user?: InstagramRawItem["user"] } }>(
+    `https://www.instagram.com/api/v1/users/web_profile_info/?username=${encodeURIComponent(cleanUser)}`,
+    {
       headers: {
         ...headers,
         "User-Agent":
           "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
         Referer: `https://www.instagram.com/${cleanUser}/`,
       },
-    });
-
-    clearTimeout(timeoutId);
-
-    if (response.ok) {
-      const data = await response.json();
-      const user = data?.data?.user;
-      if (user && (user.id || user.pk)) return user;
-    }
-  } catch {
-    // Fall through to ID-based lookup
-  }
+    },
+    7000
+  );
+  const webUser = webData?.data?.user;
+  if (webUser && (webUser.id || webUser.pk)) return webUser;
 
   // 2. Resolve user PK / numeric ID
   let userId: string | null = null;
   let rawFullName: string | undefined;
 
-  try {
-    const profileUrl = `https://www.instagram.com/${encodeURIComponent(cleanUser)}/`;
-    const fbRes = await fetch(profileUrl, {
+  const html = await fetchTextWithTimeout(
+    `https://www.instagram.com/${encodeURIComponent(cleanUser)}/`,
+    {
       headers: {
         ...headers,
         "User-Agent": "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)",
         Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
       },
-    });
+    },
+    6500
+  );
 
-    if (fbRes.ok) {
-      const html = await fbRes.text();
-      const idMatch =
-        html.match(/"user_id"\s*:\s*"(\d+)"/) ||
-        html.match(/"id"\s*:\s*"(\d+)"/) ||
-        html.match(/"pk"\s*:\s*"(\d+)"/) ||
-        html.match(/"profilePage_(\d+)"/);
+  if (html) {
+    const idMatch =
+      html.match(/"user_id"\s*:\s*"(\d+)"/) ||
+      html.match(/"id"\s*:\s*"(\d+)"/) ||
+      html.match(/"pk"\s*:\s*"(\d+)"/) ||
+      html.match(/"profilePage_(\d+)"/);
 
-      if (idMatch) userId = idMatch[1];
+    if (idMatch) userId = idMatch[1];
 
-      const nameMatch = html.match(/<meta\s+property=["']og:title["']\s+content=["']([^"']+)["']/i);
-      if (nameMatch) {
-        rawFullName = nameMatch[1].split("•")[0].split("(")[0].trim();
-      }
+    const headEnd = html.indexOf("</head>");
+    const headHtml = headEnd !== -1 ? html.slice(0, headEnd + 7) : html;
+    const nameMatch = headHtml.match(/<meta\s+property=["']og:title["']\s+content=["']([^"']+)["']/i);
+    if (nameMatch) {
+      rawFullName = nameMatch[1].split("•")[0].split("(")[0].trim();
     }
-  } catch {
-    // Fall through
   }
 
   // 3. Query mobile app user info API (/users/{userId}/info/) with session
   if (userId) {
-    try {
-      const apiUrl = `https://i.instagram.com/api/v1/users/${userId}/info/`;
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 8000);
-
-      const response = await fetch(apiUrl, {
-        signal: controller.signal,
-        headers,
-      });
-
-      clearTimeout(timeoutId);
-
-      if (response.ok) {
-        const data = await response.json();
-        const user = data?.user;
-        if (user) {
-          return {
-            id: user.pk || user.id || userId,
-            pk: user.pk || user.id || userId,
-            username: user.username || cleanUser,
-            full_name: user.full_name || rawFullName,
-            profile_pic_url: user.profile_pic_url,
-            profile_pic_url_hd: user.hd_profile_pic_url_info?.url,
-            hd_profile_pic_url_info: user.hd_profile_pic_url_info,
-            hd_profile_pic_versions: user.hd_profile_pic_versions,
-            is_verified: user.is_verified,
-            is_private: user.is_private,
-          };
-        }
-      }
-    } catch {
-      // Fall through
+    const infoData = await fetchJsonWithTimeout<{ user?: InstagramRawItem["user"] }>(
+      `https://i.instagram.com/api/v1/users/${userId}/info/`,
+      { headers },
+      7000
+    );
+    const user = infoData?.user;
+    if (user) {
+      return {
+        id: user.pk || user.id || userId,
+        pk: user.pk || user.id || userId,
+        username: user.username || cleanUser,
+        full_name: user.full_name || rawFullName,
+        profile_pic_url: user.profile_pic_url,
+        profile_pic_url_hd: user.hd_profile_pic_url_info?.url,
+        hd_profile_pic_url_info: user.hd_profile_pic_url_info,
+        hd_profile_pic_versions: user.hd_profile_pic_versions,
+        is_verified: user.is_verified,
+        is_private: user.is_private,
+      };
     }
   }
 
   return null;
 }
 
-// â”€â”€â”€ ANONYMOUS (NO-AUTH) EXTRACTION STRATEGIES â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── ANONYMOUS (NO-AUTH) EXTRACTION STRATEGIES ───────────────────────────────
 
 const ANONYMOUS_BROWSER_HEADERS: Record<string, string> = {
   "User-Agent":
@@ -413,134 +437,106 @@ const MOBILE_APP_HEADERS: Record<string, string> = {
 export async function fetchUserInfoAnonymous(
   username: string
 ): Promise<InstagramRawItem["user"] | null> {
-  // Strategy 1: Web profile info API (works anonymously for public profiles)
+  // Strategy 1 & 2: Race web profile info API and i.instagram.com mobile API
+  const raceController = new AbortController();
   try {
-    const apiUrl = `https://www.instagram.com/api/v1/users/web_profile_info/?username=${encodeURIComponent(username)}`;
-
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 8000);
-
-    const response = await fetch(apiUrl, {
-      signal: controller.signal,
-      headers: {
-        ...ANONYMOUS_BROWSER_HEADERS,
-        Referer: `https://www.instagram.com/${username}/`,
-      },
-    });
-
-    clearTimeout(timeoutId);
-
-    if (response.ok) {
-      const data = await response.json();
-      const user = data?.data?.user;
-      if (user && (user.id || user.pk)) return user;
-    }
+    const winner = await Promise.any([
+      fetchJsonWithTimeout<{ data?: { user?: InstagramRawItem["user"] } }>(
+        `https://www.instagram.com/api/v1/users/web_profile_info/?username=${encodeURIComponent(username)}`,
+        {
+          headers: {
+            ...ANONYMOUS_BROWSER_HEADERS,
+            Referer: `https://www.instagram.com/${username}/`,
+          },
+        },
+        7000,
+        raceController.signal
+      ).then((d) => {
+        const u = d?.data?.user;
+        if (u && (u.id || u.pk)) return u;
+        throw new Error("NO_USER");
+      }),
+      fetchJsonWithTimeout<{ data?: { user?: InstagramRawItem["user"] } }>(
+        `https://i.instagram.com/api/v1/users/web_profile_info/?username=${encodeURIComponent(username)}`,
+        { headers: MOBILE_APP_HEADERS },
+        7000,
+        raceController.signal
+      ).then((d) => {
+        const u = d?.data?.user;
+        if (u && (u.id || u.pk)) return u;
+        throw new Error("NO_USER");
+      }),
+    ]);
+    raceController.abort();
+    return winner;
   } catch {
-    // Fall through to next strategy
-  }
-
-  // Strategy 2: i.instagram.com mobile API with anonymous app headers
-  try {
-    const apiUrl = `https://i.instagram.com/api/v1/users/web_profile_info/?username=${encodeURIComponent(username)}`;
-
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 8000);
-
-    const response = await fetch(apiUrl, {
-      signal: controller.signal,
-      headers: MOBILE_APP_HEADERS,
-    });
-
-    clearTimeout(timeoutId);
-
-    if (response.ok) {
-      const data = await response.json();
-      const user = data?.data?.user;
-      if (user && (user.id || user.pk)) return user;
-    }
-  } catch {
-    // Fall through
+    raceController.abort();
   }
 
   // Strategy 3: Scrape the public profile page using crawler headers for embedded user data
-  try {
-    const profileUrl = `https://www.instagram.com/${encodeURIComponent(username)}/`;
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 8000);
-
-    const response = await fetch(profileUrl, {
-      signal: controller.signal,
+  const html = await fetchTextWithTimeout(
+    `https://www.instagram.com/${encodeURIComponent(username)}/`,
+    {
       headers: {
         "User-Agent": "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)",
         Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
       },
-    });
+    },
+    7000
+  );
 
-    clearTimeout(timeoutId);
+  if (html) {
+    const pkMatch =
+      html.match(/"user_id"\s*:\s*"(\d+)"/) ||
+      html.match(/"id"\s*:\s*"(\d+)"/) ||
+      html.match(/"pk"\s*:\s*"(\d+)"/) ||
+      html.match(/"profilePage_(\d+)"/) ||
+      html.match(/"owner"\s*:\s*\{\s*"id"\s*:\s*"(\d+)"/) ||
+      html.match(/"logging_page_id"\s*:\s*"profilePage_(\d+)"/);
 
-    if (response.ok) {
-      const html = await response.text();
-      // Look for user ID in various embedded JSON patterns
-      const pkMatch =
-        html.match(/"user_id"\s*:\s*"(\d+)"/) ||
-        html.match(/"id"\s*:\s*"(\d+)"/) ||
-        html.match(/"pk"\s*:\s*"(\d+)"/) ||
-        html.match(/"profilePage_(\d+)"/) ||
-        html.match(/"owner"\s*:\s*\{\s*"id"\s*:\s*"(\d+)"/) ||
-        html.match(/"logging_page_id"\s*:\s*"profilePage_(\d+)"/);
+    if (pkMatch) {
+      const userId = pkMatch[1];
 
-      if (pkMatch) {
-        const userId = pkMatch[1];
-
-        // Try querying anonymous mobile info for this user ID
-        try {
-          const infoRes = await fetch(`https://i.instagram.com/api/v1/users/${userId}/info/`, {
-            headers: MOBILE_APP_HEADERS,
-          });
-          if (infoRes.ok) {
-            const infoData = await infoRes.json();
-            const u = infoData?.user;
-            if (u) {
-              return {
-                id: u.pk || userId,
-                pk: u.pk || userId,
-                username: u.username || username,
-                full_name: u.full_name,
-                profile_pic_url: u.profile_pic_url,
-                profile_pic_url_hd: u.hd_profile_pic_url_info?.url,
-                hd_profile_pic_url_info: u.hd_profile_pic_url_info,
-                hd_profile_pic_versions: u.hd_profile_pic_versions,
-                is_private: u.is_private,
-                is_verified: u.is_verified,
-              };
-            }
-          }
-        } catch {
-          // Fall through
-        }
-
-        const isPrivateMatch = html.match(/"is_private"\s*:\s*(true|false)/);
-        const fullNameMatch = html.match(/"full_name"\s*:\s*"([^"]+)"/);
-        const isVerifiedMatch = html.match(/"is_verified"\s*:\s*(true|false)/);
-        const profilePicMatch = html.match(/"profile_pic_url(?:_hd)?"\s*:\s*"([^"]+)"/);
-
+      const infoData = await fetchJsonWithTimeout<{ user?: InstagramRawItem["user"] }>(
+        `https://i.instagram.com/api/v1/users/${userId}/info/`,
+        { headers: MOBILE_APP_HEADERS },
+        6000
+      );
+      const u = infoData?.user;
+      if (u) {
         return {
-          id: userId,
-          pk: userId,
-          username,
-          full_name: fullNameMatch?.[1]?.replace(/\\u[\dA-Fa-f]{4}/g, (m) =>
-            String.fromCharCode(parseInt(m.slice(2), 16))
-          ),
-          is_private: isPrivateMatch?.[1] === "true",
-          is_verified: isVerifiedMatch?.[1] === "true",
-          profile_pic_url: profilePicMatch?.[1]
-            ?.replace(/\\u0026/g, "&")
-            .replace(/\\\//g, "/"),
+          id: u.pk || userId,
+          pk: u.pk || userId,
+          username: u.username || username,
+          full_name: u.full_name,
+          profile_pic_url: u.profile_pic_url,
+          profile_pic_url_hd: u.hd_profile_pic_url_info?.url,
+          hd_profile_pic_url_info: u.hd_profile_pic_url_info,
+          hd_profile_pic_versions: u.hd_profile_pic_versions,
+          is_private: u.is_private,
+          is_verified: u.is_verified,
         };
       }
+
+      const isPrivateMatch = html.match(/"is_private"\s*:\s*(true|false)/);
+      const fullNameMatch = html.match(/"full_name"\s*:\s*"([^"]+)"/);
+      const isVerifiedMatch = html.match(/"is_verified"\s*:\s*(true|false)/);
+      const profilePicMatch = html.match(/"profile_pic_url(?:_hd)?"\s*:\s*"([^"]+)"/);
+
+      return {
+        id: userId,
+        pk: userId,
+        username,
+        full_name: fullNameMatch?.[1]?.replace(/\\u[\dA-Fa-f]{4}/g, (m) =>
+          String.fromCharCode(parseInt(m.slice(2), 16))
+        ),
+        is_private: isPrivateMatch?.[1] === "true",
+        is_verified: isVerifiedMatch?.[1] === "true",
+        profile_pic_url: profilePicMatch?.[1]
+          ?.replace(/\\u0026/g, "&")
+          .replace(/\\\//g, "/"),
+      };
     }
-  } catch {
-    // All strategies exhausted
   }
 
   return null;
@@ -549,95 +545,62 @@ export async function fetchUserInfoAnonymous(
 /**
  * Fetches story/highlight reels WITHOUT any session cookie.
  * Uses multiple Instagram endpoints with browser-like and mobile-app headers.
- * Instagram aggressively blocks unauthenticated story access, but these
- * endpoints occasionally serve public content depending on region/IP.
  */
 export async function fetchReelsMediaAnonymous(
   reelIds: string[]
 ): Promise<Record<string, InstagramReelTray> | null> {
   if (reelIds.length === 0) return null;
 
-  // Strategy 1: POST-based reels_media with form body (higher success rate than GET)
-  try {
-    const apiUrl = `https://i.instagram.com/api/v1/feed/reels_media/`;
+  const formBody = reelIds
+    .map((id, i) => `reel_ids[${i}]=${encodeURIComponent(id)}`)
+    .join("&");
+  const webQuery = reelIds.map((id) => `reel_ids=${encodeURIComponent(id)}`).join("&");
+  const mobileQuery = reelIds.map((id) => encodeURIComponent(id)).join(",");
 
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 10000);
-
-    const formBody = reelIds
-      .map((id, i) => `reel_ids[${i}]=${encodeURIComponent(id)}`)
-      .join("&");
-
-    const response = await fetch(apiUrl, {
+  // Strategy 1: POST-based reels_media with form body (highest success rate)
+  const postData = await fetchJsonWithTimeout<{ reels?: Record<string, InstagramReelTray> }>(
+    `https://i.instagram.com/api/v1/feed/reels_media/`,
+    {
       method: "POST",
-      signal: controller.signal,
       headers: {
         ...MOBILE_APP_HEADERS,
         "Content-Type": "application/x-www-form-urlencoded",
       },
       body: formBody,
-    });
-
-    clearTimeout(timeoutId);
-
-    if (response.ok) {
-      const data = await response.json();
-      if (data?.reels && Object.keys(data.reels).length > 0) {
-        return data.reels;
-      }
-    }
-  } catch {
-    // Fall through
+    },
+    7000
+  );
+  if (postData?.reels && Object.keys(postData.reels).length > 0) {
+    return postData.reels;
   }
 
-  // Strategy 2: GET-based reels_media on www.instagram.com
+  // Strategy 2 & 3: Race GET www.instagram.com and GET i.instagram.com
+  const raceController = new AbortController();
   try {
-    const query = reelIds.map((id) => `reel_ids=${encodeURIComponent(id)}`).join("&");
-    const apiUrl = `https://www.instagram.com/api/v1/feed/reels_media/?${query}`;
-
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 10000);
-
-    const response = await fetch(apiUrl, {
-      signal: controller.signal,
-      headers: ANONYMOUS_BROWSER_HEADERS,
-    });
-
-    clearTimeout(timeoutId);
-
-    if (response.ok) {
-      const data = await response.json();
-      if (data?.reels && Object.keys(data.reels).length > 0) {
-        return data.reels;
-      }
-    }
+    const winner = await Promise.any([
+      fetchJsonWithTimeout<{ reels?: Record<string, InstagramReelTray> }>(
+        `https://www.instagram.com/api/v1/feed/reels_media/?${webQuery}`,
+        { headers: ANONYMOUS_BROWSER_HEADERS },
+        7000,
+        raceController.signal
+      ).then((d) => {
+        if (d?.reels && Object.keys(d.reels).length > 0) return d.reels;
+        throw new Error("NO_REELS");
+      }),
+      fetchJsonWithTimeout<{ reels?: Record<string, InstagramReelTray> }>(
+        `https://i.instagram.com/api/v1/feed/reels_media/?reel_ids=${mobileQuery}`,
+        { headers: MOBILE_APP_HEADERS },
+        7000,
+        raceController.signal
+      ).then((d) => {
+        if (d?.reels && Object.keys(d.reels).length > 0) return d.reels;
+        throw new Error("NO_REELS");
+      }),
+    ]);
+    raceController.abort();
+    return winner;
   } catch {
-    // Fall through
-  }
-
-  // Strategy 3: GET-based on i.instagram.com
-  try {
-    const query = reelIds.map((id) => encodeURIComponent(id)).join(",");
-    const apiUrl = `https://i.instagram.com/api/v1/feed/reels_media/?reel_ids=${query}`;
-
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 10000);
-
-    const response = await fetch(apiUrl, {
-      signal: controller.signal,
-      headers: MOBILE_APP_HEADERS,
-    });
-
-    clearTimeout(timeoutId);
-
-    if (response.ok) {
-      const data = await response.json();
-      if (data?.reels && Object.keys(data.reels).length > 0) {
-        return data.reels;
-      }
-    }
-  } catch {
-    // Fall through
+    raceController.abort();
   }
 
   return null;
@@ -645,65 +608,43 @@ export async function fetchReelsMediaAnonymous(
 
 /**
  * Attempts to fetch a user's active stories via the dedicated user story feed endpoint.
- * This is an alternative to reels_media that sometimes has better anonymous access.
  */
 export async function fetchUserStoryFeedAnonymous(
   userId: string
 ): Promise<InstagramRawItem[] | null> {
-  // Strategy 1: User story feed endpoint (mobile API)
+  const raceController = new AbortController();
   try {
-    const apiUrl = `https://i.instagram.com/api/v1/feed/user/${userId}/story/`;
-
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 10000);
-
-    const response = await fetch(apiUrl, {
-      signal: controller.signal,
-      headers: MOBILE_APP_HEADERS,
-    });
-
-    clearTimeout(timeoutId);
-
-    if (response.ok) {
-      const data = await response.json();
-      const items = data?.reel?.items || data?.story?.items;
-      if (Array.isArray(items) && items.length > 0) {
-        return items;
-      }
-    }
+    const winner = await Promise.any([
+      fetchJsonWithTimeout<{ reel?: { items?: InstagramRawItem[] }; story?: { items?: InstagramRawItem[] } }>(
+        `https://i.instagram.com/api/v1/feed/user/${userId}/story/`,
+        { headers: MOBILE_APP_HEADERS },
+        7500,
+        raceController.signal
+      ).then((d) => {
+        const items = d?.reel?.items || d?.story?.items;
+        if (Array.isArray(items) && items.length > 0) return items;
+        throw new Error("NO_STORY_ITEMS");
+      }),
+      fetchJsonWithTimeout<{ reel?: { items?: InstagramRawItem[] }; story?: { items?: InstagramRawItem[] } }>(
+        `https://www.instagram.com/api/v1/feed/user/${userId}/story/`,
+        { headers: ANONYMOUS_BROWSER_HEADERS },
+        7500,
+        raceController.signal
+      ).then((d) => {
+        const items = d?.reel?.items || d?.story?.items;
+        if (Array.isArray(items) && items.length > 0) return items;
+        throw new Error("NO_STORY_ITEMS");
+      }),
+    ]);
+    raceController.abort();
+    return winner;
   } catch {
-    // Fall through
+    raceController.abort();
+    return null;
   }
-
-  // Strategy 2: Web API variant
-  try {
-    const apiUrl = `https://www.instagram.com/api/v1/feed/user/${userId}/story/`;
-
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 10000);
-
-    const response = await fetch(apiUrl, {
-      signal: controller.signal,
-      headers: ANONYMOUS_BROWSER_HEADERS,
-    });
-
-    clearTimeout(timeoutId);
-
-    if (response.ok) {
-      const data = await response.json();
-      const items = data?.reel?.items || data?.story?.items;
-      if (Array.isArray(items) && items.length > 0) {
-        return items;
-      }
-    }
-  } catch {
-    // Fall through
-  }
-
-  return null;
 }
 
-// â”€â”€â”€ THIRD-PARTY SCRAPING FALLBACKS â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── THIRD-PARTY SCRAPING FALLBACKS ──────────────────────────────────────────
 
 export interface AggregatorMediaResult {
   items: Array<{
@@ -717,202 +658,121 @@ export interface AggregatorMediaResult {
 }
 
 /**
- * Scrapes story media from free third-party story viewer websites.
- * These sites maintain their own Instagram session pools and render
- * story data in their HTML. We scrape their rendered pages.
+ * Scrapes story media from free third-party story viewer websites in parallel,
+ * returning the fastest valid response and aborting slower pending requests.
  */
 export async function fetchStoriesFromAggregator(
   username: string,
   _storyId?: string
 ): Promise<AggregatorMediaResult | null> {
   void _storyId;
-  // Scraper 1: insta-stories-viewer.com — renders story data server-side
+  const encodedUser = encodeURIComponent(username);
+  const htmlHeaders = {
+    "User-Agent": ANONYMOUS_BROWSER_HEADERS["User-Agent"],
+    Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-US,en;q=0.9",
+  };
+
+  const urls = [
+    `https://insta-stories-viewer.com/${encodedUser}`,
+    `https://storiesig.info/stories/${encodedUser}`,
+    `https://anon-instastories.com/profile/${encodedUser}`,
+  ];
+
+  const raceController = new AbortController();
   try {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 12000);
-
-    const response = await fetch(
-      `https://insta-stories-viewer.com/${encodeURIComponent(username)}`,
-      {
-        signal: controller.signal,
-        headers: {
-          "User-Agent": ANONYMOUS_BROWSER_HEADERS["User-Agent"],
-          Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-          "Accept-Language": "en-US,en;q=0.9",
-        },
-      }
+    const winner = await Promise.any(
+      urls.map(async (url) => {
+        const html = await fetchTextWithTimeout(url, { headers: htmlHeaders }, 8000, raceController.signal);
+        if (!html) throw new Error("EMPTY");
+        const items = extractMediaFromAggregatorHtml(html);
+        if (items.length > 0) return { items, username };
+        throw new Error("NO_ITEMS");
+      })
     );
-
-    clearTimeout(timeoutId);
-
-    if (response.ok) {
-      const html = await response.text();
-      const items = extractMediaFromAggregatorHtml(html);
-      if (items.length > 0) return { items, username };
-    }
+    raceController.abort();
+    return winner;
   } catch {
-    // Continue to next
+    raceController.abort();
+    return null;
   }
-
-  // Scraper 2: storiesig.info â€” try their profile/story page pattern
-  try {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 12000);
-
-    const response = await fetch(
-      `https://storiesig.info/stories/${encodeURIComponent(username)}`,
-      {
-        signal: controller.signal,
-        headers: {
-          "User-Agent": ANONYMOUS_BROWSER_HEADERS["User-Agent"],
-          Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-        },
-      }
-    );
-
-    clearTimeout(timeoutId);
-
-    if (response.ok) {
-      const html = await response.text();
-      const items = extractMediaFromAggregatorHtml(html);
-      if (items.length > 0) return { items, username };
-    }
-  } catch {
-    // Continue to next
-  }
-
-  // Scraper 3: anon-instastories.com
-  try {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 12000);
-
-    const response = await fetch(
-      `https://anon-instastories.com/profile/${encodeURIComponent(username)}`,
-      {
-        signal: controller.signal,
-        headers: {
-          "User-Agent": ANONYMOUS_BROWSER_HEADERS["User-Agent"],
-          Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-        },
-      }
-    );
-
-    clearTimeout(timeoutId);
-
-    if (response.ok) {
-      const html = await response.text();
-      const items = extractMediaFromAggregatorHtml(html);
-      if (items.length > 0) return { items, username };
-    }
-  } catch {
-    // All scrapers exhausted
-  }
-
-  return null;
 }
 
 /**
- * Scrapes highlight media from free third-party viewer websites.
+ * Scrapes highlight media from free third-party viewer websites in parallel.
  */
 export async function fetchHighlightsFromAggregator(
   highlightId: string
 ): Promise<AggregatorMediaResult | null> {
   const highlightUrl = `https://www.instagram.com/stories/highlights/${highlightId}/`;
+  const encodedId = encodeURIComponent(highlightId);
+  const htmlHeaders = {
+    "User-Agent": ANONYMOUS_BROWSER_HEADERS["User-Agent"],
+    Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+  };
 
-  // Try insta-stories-viewer.com highlight scrape
+  const raceController = new AbortController();
   try {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 12000);
-
-    const response = await fetch(
-      `https://insta-stories-viewer.com/highlights/${encodeURIComponent(highlightId)}`,
-      {
-        signal: controller.signal,
-        headers: {
-          "User-Agent": ANONYMOUS_BROWSER_HEADERS["User-Agent"],
-          Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-        },
-      }
-    );
-
-    clearTimeout(timeoutId);
-
-    if (response.ok) {
-      const html = await response.text();
-      const items = extractMediaFromAggregatorHtml(html);
-      if (items.length > 0) return { items };
-    }
-  } catch {
-    // Continue
-  }
-
-  // Try storiesig highlight page
-  try {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 12000);
-
-    const response = await fetch(
-      `https://storiesig.info/highlights/${encodeURIComponent(highlightId)}`,
-      {
-        signal: controller.signal,
-        headers: {
-          "User-Agent": ANONYMOUS_BROWSER_HEADERS["User-Agent"],
-          Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-        },
-      }
-    );
-
-    clearTimeout(timeoutId);
-
-    if (response.ok) {
-      const html = await response.text();
-      const items = extractMediaFromAggregatorHtml(html);
-      if (items.length > 0) return { items };
-    }
-  } catch {
-    // Continue
-  }
-
-  // Fallback: try snapinsta with the highlight URL
-  try {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 12000);
-
-    const response = await fetch("https://snapinsta.app/api/ajaxSearch", {
-      method: "POST",
-      signal: controller.signal,
-      headers: {
-        "User-Agent": ANONYMOUS_BROWSER_HEADERS["User-Agent"],
-        "Content-Type": "application/x-www-form-urlencoded",
-        Accept: "*/*",
-        Origin: "https://snapinsta.app",
-        Referer: "https://snapinsta.app/",
-      },
-      body: `q=${encodeURIComponent(highlightUrl)}`,
-    });
-
-    clearTimeout(timeoutId);
-
-    if (response.ok) {
-      const text = await response.text();
-      // Try to parse as JSON first
-      try {
-        const data = JSON.parse(text);
-        if (data?.data && typeof data.data === "string") {
-          const items = extractMediaFromAggregatorHtml(data.data);
-          if (items.length > 0) return { items };
-        }
-      } catch {
-        // Try parsing the raw text as HTML
-        const items = extractMediaFromAggregatorHtml(text);
+    const winner = await Promise.any<AggregatorMediaResult>([
+      fetchTextWithTimeout(
+        `https://insta-stories-viewer.com/highlights/${encodedId}`,
+        { headers: htmlHeaders },
+        8000,
+        raceController.signal
+      ).then((html) => {
+        if (!html) throw new Error("EMPTY");
+        const items = extractMediaFromAggregatorHtml(html);
         if (items.length > 0) return { items };
-      }
-    }
+        throw new Error("NO_ITEMS");
+      }),
+      fetchTextWithTimeout(
+        `https://storiesig.info/highlights/${encodedId}`,
+        { headers: htmlHeaders },
+        8000,
+        raceController.signal
+      ).then((html) => {
+        if (!html) throw new Error("EMPTY");
+        const items = extractMediaFromAggregatorHtml(html);
+        if (items.length > 0) return { items };
+        throw new Error("NO_ITEMS");
+      }),
+      fetchTextWithTimeout(
+        "https://snapinsta.app/api/ajaxSearch",
+        {
+          method: "POST",
+          headers: {
+            "User-Agent": ANONYMOUS_BROWSER_HEADERS["User-Agent"],
+            "Content-Type": "application/x-www-form-urlencoded",
+            Accept: "*/*",
+            Origin: "https://snapinsta.app",
+            Referer: "https://snapinsta.app/",
+          },
+          body: `q=${encodeURIComponent(highlightUrl)}`,
+        },
+        8000,
+        raceController.signal
+      ).then((text) => {
+        if (!text) throw new Error("EMPTY");
+        let htmlToScan = text;
+        try {
+          const data = JSON.parse(text) as { data?: unknown };
+          if (typeof data?.data === "string") {
+            htmlToScan = data.data;
+          }
+        } catch {
+          // Raw text is HTML
+        }
+        const items = extractMediaFromAggregatorHtml(htmlToScan);
+        if (items.length > 0) return { items };
+        throw new Error("NO_ITEMS");
+      }),
+    ]);
+    raceController.abort();
+    return winner;
   } catch {
-    // All exhausted
+    raceController.abort();
+    return null;
   }
-
-  return null;
 }
 
 /**
@@ -925,10 +785,9 @@ function extractMediaFromAggregatorHtml(html: string): AggregatorMediaResult["it
   const items: AggregatorMediaResult["items"] = [];
 
   // Pattern 1: Direct CDN URLs in src/href attributes
-  const cdnMatches = [
-    ...html.matchAll(/(?:src|href|data-src|data-url|poster)=["']([^"']*(?:cdninstagram\.com|fbcdn\.net|scontent)[^"']*?)["']/gi),
-  ];
-  for (const m of cdnMatches) {
+  for (const m of html.matchAll(
+    /(?:src|href|data-src|data-url|poster)=["']([^"']*(?:cdninstagram\.com|fbcdn\.net|scontent)[^"']*?)["']/gi
+  )) {
     const url = cleanAggregatorUrl(m[1]);
     if (url && !foundUrls.has(url)) {
       foundUrls.add(url);
@@ -941,10 +800,9 @@ function extractMediaFromAggregatorHtml(html: string): AggregatorMediaResult["it
   }
 
   // Pattern 2: CDN URLs in JSON data or inline scripts
-  const jsonCdnMatches = [
-    ...html.matchAll(/["'](https?:\/\/[^"']*(?:cdninstagram\.com|fbcdn\.net|scontent)[^"']*?)["']/gi),
-  ];
-  for (const m of jsonCdnMatches) {
+  for (const m of html.matchAll(
+    /["'](https?:\/\/[^"']*(?:cdninstagram\.com|fbcdn\.net|scontent)[^"']*?)["']/gi
+  )) {
     const url = cleanAggregatorUrl(m[1]);
     if (url && !foundUrls.has(url) && (url.includes("/v/") || url.includes("/t51") || url.includes("/t50"))) {
       foundUrls.add(url);
@@ -957,10 +815,9 @@ function extractMediaFromAggregatorHtml(html: string): AggregatorMediaResult["it
   }
 
   // Pattern 3: Download button links
-  const downloadMatches = [
-    ...html.matchAll(/(?:download|href)=["']([^"']*(?:\.mp4|\.jpg|\.jpeg|\.webp)[^"']*?)["']/gi),
-  ];
-  for (const m of downloadMatches) {
+  for (const m of html.matchAll(
+    /(?:download|href)=["']([^"']*(?:\.mp4|\.jpg|\.jpeg|\.webp)[^"']*?)["']/gi
+  )) {
     const url = cleanAggregatorUrl(m[1]);
     if (url && url.startsWith("http") && !foundUrls.has(url)) {
       foundUrls.add(url);

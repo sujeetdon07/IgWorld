@@ -6,7 +6,7 @@ import { FaqAccordion } from "@/components/seo/FaqAccordion";
 import { Breadcrumbs } from "@/components/seo/Breadcrumbs";
 import { StructuredData } from "@/components/seo/StructuredData";
 import { AdSlot } from "@/components/monetization/AdSlot";
-import { CONTENT_UPDATED, TOOLS, SITE_URL } from "@/lib/constants";
+import { CONTENT_UPDATED, GUIDE_PAGES, TOOLS, SITE_URL } from "@/lib/constants";
 
 interface ToolPageTemplateProps {
   tool: ToolDefinition;
@@ -14,8 +14,8 @@ interface ToolPageTemplateProps {
 }
 
 export function ToolPageTemplate({ tool, contentSection }: ToolPageTemplateProps) {
-  // Contextual related tools (excluding current tool)
-  const relatedTools = Object.values(TOOLS).filter((t) => t.id !== tool.id).slice(0, 4);
+  // Contextual related tools (all sibling tools for strong internal linking)
+  const relatedTools = Object.values(TOOLS).filter((t) => t.id !== tool.id);
 
   return (
     <div className="space-y-12 pb-16">
@@ -25,6 +25,9 @@ export function ToolPageTemplate({ tool, contentSection }: ToolPageTemplateProps
         description={tool.metaDescription}
         url={`${SITE_URL}/${tool.slug}`}
         faqs={tool.faqs}
+        howToSteps={tool.howToSteps}
+        featureList={tool.features.map((f) => `${f.title}: ${f.description}`)}
+        keywords={tool.keywords}
       />
 
       <Breadcrumbs items={[{ label: tool.shortName }]} />
@@ -163,6 +166,19 @@ export function ToolPageTemplate({ tool, contentSection }: ToolPageTemplateProps
             >
               <span>{rel.name}</span>
               <ArrowRight className="w-3.5 h-3.5 text-[var(--text-muted)] group-hover:translate-x-1 group-hover:text-[#e1306c] transition-all" />
+            </Link>
+          ))}
+        </div>
+
+        <div className="mt-5 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs text-[var(--text-muted)]">
+          <span className="font-semibold text-[var(--text-secondary)]">Guides:</span>
+          {GUIDE_PAGES.map((guide) => (
+            <Link
+              key={guide.slug}
+              href={`/${guide.slug}`}
+              className="hover:text-[#e1306c] underline-offset-4 hover:underline transition-colors"
+            >
+              {guide.title}
             </Link>
           ))}
         </div>

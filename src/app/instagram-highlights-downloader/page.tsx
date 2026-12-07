@@ -1,21 +1,13 @@
-import type { Metadata } from "next";
 import { ToolPageTemplate } from "@/components/tool/ToolPageTemplate";
 import { TOOLS } from "@/lib/constants";
+import { buildPageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
+export const metadata = buildPageMetadata({
   title: TOOLS.highlights.title,
   description: TOOLS.highlights.metaDescription,
+  path: `/${TOOLS.highlights.slug}`,
   keywords: TOOLS.highlights.keywords,
-  alternates: {
-    canonical: `/${TOOLS.highlights.slug}`,
-  },
-  openGraph: {
-    title: TOOLS.highlights.title,
-    description: TOOLS.highlights.metaDescription,
-    url: `/${TOOLS.highlights.slug}`,
-    type: "website",
-  },
-};
+});
 
 export default function HighlightsDownloaderPage() {
   const tool = TOOLS.highlights;
@@ -26,27 +18,24 @@ export default function HighlightsDownloaderPage() {
       contentSection={
         <>
           <h2 className="text-2xl font-bold text-[var(--text-primary)] tracking-tight">
-            Save Public Instagram Story Highlights Forever
+            Save Public Instagram Story Highlights &amp; /s/ Links
           </h2>
           <p>
-            Story Highlights are curated collections of Stories that users choose to pin permanently to their public profile below their biography. Unlike regular 24-hour stories, highlights persist until the account owner edits or removes them.
+            Story Highlights are collections of Stories pinned to an Instagram profile beyond the 24-hour Story limit. IgWorld accepts both standard <code className="px-1 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--text-primary)]">/stories/highlights/ID</code> links and short <code className="px-1 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--text-primary)]">/s/...</code> share links, letting you preview and save highlight photos and videos without logging in.
           </p>
-          <p>
-            Our <strong>Instagram Highlights Downloader</strong> allows you to download public highlight albums with original high quality and music intact, making it simple to preserve favorite memories, wedding moments, recipes, or workout guides.
-          </p>
-          <div className="p-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-300 text-sm space-y-2">
+          <div className="p-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 text-sm space-y-2">
             <h4 className="font-bold flex items-center gap-2">
-              ✅ No Login Required
+              Public Accounts Only — No Login Required
             </h4>
             <p>
-              Our multi-strategy extraction engine automatically retrieves public Highlights without requiring any Instagram login or paid API keys. For the most reliable access, you can optionally provide your own session ID in the advanced options.
+              IgWorld never asks for your Instagram password or session cookie. Only publicly accessible highlight albums are supported; private accounts cannot be accessed.
             </p>
           </div>
           <h3 className="text-xl font-bold text-[var(--text-primary)] pt-2">
-            Respecting Account Privacy
+            Automatic Short-Token Decoding
           </h3>
           <p>
-            Please note that our Highlights Downloader strictly only attempts retrieval from public Instagram accounts. Private profiles cannot be accessed by our service.
+            When you copy a highlight link from the mobile app, Instagram often produces a base64-encoded <code className="px-1 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--text-primary)]">/s/</code> URL. IgWorld decodes the highlight ID automatically and presents each available item in slider or grid view.
           </p>
         </>
       }

@@ -26,6 +26,8 @@ export interface ExtractionResult {
   };
 }
 
+const inFlightExtractions = new Map<string, Promise<ExtractionResult>>();
+
 /**
  * Orchestrator for extracting Instagram media across multiple fallback strategies
  */
@@ -82,75 +84,93 @@ export async function extractInstagramMedia(
     };
   }
 
-  // 4. Profile Extraction
-  if (parsed.type === "profile" && parsed.username) {
-    const profileData = await extractProfileData(parsed.username, safeUrl, sessionOverride);
-    if (profileData) {
-      mediaCache.set(cacheKey, profileData);
-      return { success: true, data: profileData };
-    }
+  const flightKey = !sessionOverride ? `${parsed.type}:${cacheKey}` : null;
+  if (flightKey) {
+    const existing = inFlightExtractions.get(flightKey);
+    if (existing) return existing;
   }
 
-  // 5b. Dedicated Story Extraction Flow
-  if (parsed.type === "story") {
-    const storyResult = await getStory(parsed, safeUrl, sessionOverride);
-    if (storyResult.success && storyResult.data) {
-      mediaCache.set(cacheKey, storyResult.data);
-    }
-    return storyResult;
-  }
-
-  // 5c. Dedicated Highlight Extraction Flow
-  if (parsed.type === "highlights") {
-    const highlightResult = await getHighlight(parsed, safeUrl, sessionOverride);
-    if (highlightResult.success && highlightResult.data) {
-      mediaCache.set(cacheKey, highlightResult.data);
-    }
-    return highlightResult;
-  }
-
-  // 6. Media Extraction (Reels, Posts, Videos, Carousels, IGTV)
-  if (parsed.shortcode) {
-    const isReel = preferredTool === "reels" || parsed.type === "reels" || safeUrl.includes("/reel/");
-
-    // Strategy 1: Optional Authenticated Session API (if configured by operator)
-    const sessionData = await extractWithSession(parsed.shortcode, safeUrl, sessionOverride);
-    if (sessionData) {
-      mediaCache.set(cacheKey, sessionData);
-      return { success: true, data: sessionData };
+  const runExtraction = async (): Promise<ExtractionResult> => {
+    // 4. Profile Extraction
+    if (parsed.type === "profile" && parsed.username) {
+      const profileData = await extractProfileData(parsed.username, safeUrl, sessionOverride);
+      if (profileData) {
+        mediaCache.set(cacheKey, profileData);
+        return { success: true, data: profileData };
+      }
     }
 
-    // Strategy 2: Logged-out web GraphQL (current public post/Reel API)
-    const publicData = await extractFromPublicGraphql(parsed.shortcode, safeUrl);
-    if (publicData) {
-      mediaCache.set(cacheKey, publicData);
-      return { success: true, data: publicData };
+    // 5b. Dedicated Story Extraction Flow
+    if (parsed.type === "story") {
+      const storyResult = await getStory(parsed, safeUrl, sessionOverride);
+      if (storyResult.success && storyResult.data) {
+        mediaCache.set(cacheKey, storyResult.data);
+      }
+      return storyResult;
     }
 
-    // Strategy 3: Public Embed Graph
-    const embedData = await extractFromEmbed(parsed.shortcode, safeUrl);
-    if (embedData) {
-      mediaCache.set(cacheKey, embedData);
-      return { success: true, data: embedData };
+    // 5c. Dedicated Highlight Extraction Flow
+    if (parsed.type === "highlights") {
+      const highlightResult = await getHighlight(parsed, safeUrl, sessionOverride);
+      if (highlightResult.success && highlightResult.data) {
+        mediaCache.set(cacheKey, highlightResult.data);
+      }
+      return highlightResult;
     }
 
-    // Strategy 4: OpenGraph crawler simulation
-    const ogData = await extractFromOpenGraph(parsed.shortcode, safeUrl, isReel);
-    if (ogData) {
-      mediaCache.set(cacheKey, ogData);
-      return { success: true, data: ogData };
-    }
-  }
+    // 6. Media Extraction (Reels, Posts, Videos, Carousels, IGTV)
+    if (parsed.shortcode) {
+      const isReel = preferredTool === "reels" || parsed.type === "reels" || safeUrl.includes("/reel/");
 
-  // If live query was blocked or returned no public media, return clear error
-  return {
-    success: false,
-    error: {
-      code: "MEDIA_PRIVATE_OR_UNAVAILABLE",
-      message:
-        "The requested Instagram media could not be retrieved. It may belong to a private account, has expired, or is restricted in this region.",
-      suggestion:
-        "Verify that the post or account is 100% public.",
-    },
+      // Strategy 1: Optional Authenticated Session API (if configured by operator)
+      const sessionData = await extractWithSession(parsed.shortcode, safeUrl, sessionOverride);
+      if (sessionData) {
+        mediaCache.set(cacheKey, sessionData);
+        return { success: true, data: sessionData };
+      }
+
+      // Strategy 2: Logged-out web GraphQL (current public post/Reel API)
+      const publicData = await extractFromPublicGraphql(parsed.shortcode, safeUrl);
+      if (publicData) {
+        mediaCache.set(cacheKey, publicData);
+        return { success: true, data: publicData };
+      }
+
+      // Strategy 3: Public Embed Graph
+      const embedData = await extractFromEmbed(parsed.shortcode, safeUrl);
+      if (embedData) {
+        mediaCache.set(cacheKey, embedData);
+        return { success: true, data: embedData };
+      }
+
+      // Strategy 4: OpenGraph crawler simulation
+      const ogData = await extractFromOpenGraph(parsed.shortcode, safeUrl, isReel);
+      if (ogData) {
+        mediaCache.set(cacheKey, ogData);
+        return { success: true, data: ogData };
+      }
+    }
+
+    // If live query was blocked or returned no public media, return clear error
+    return {
+      success: false,
+      error: {
+        code: "MEDIA_PRIVATE_OR_UNAVAILABLE",
+        message:
+          "The requested Instagram media could not be retrieved. It may belong to a private account, has expired, or is restricted in this region.",
+        suggestion:
+          "Verify that the post or account is 100% public.",
+      },
+    };
   };
+
+  if (!flightKey) {
+    return runExtraction();
+  }
+
+  const promise = runExtraction().finally(() => {
+    inFlightExtractions.delete(flightKey);
+  });
+  inFlightExtractions.set(flightKey, promise);
+  return promise;
 }

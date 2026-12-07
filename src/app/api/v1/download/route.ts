@@ -89,10 +89,11 @@ export async function POST(request: NextRequest) {
           .trim() || null
       : null;
 
-    // 4. Perform extraction with 15-second timeout guard
-    const timeoutPromise = new Promise<never>((_, reject) =>
-      setTimeout(() => reject(new Error("EXTRACTION_TIMEOUT")), 22000)
-    );
+    // 4. Perform extraction with 22-second timeout guard (clear timer on completion)
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
+    const timeoutPromise = new Promise<never>((_, reject) => {
+      timeoutId = setTimeout(() => reject(new Error("EXTRACTION_TIMEOUT")), 22000);
+    });
 
     const extractionPromise = extractInstagramMedia(url.trim(), tool, sessionOverride);
 
@@ -114,6 +115,8 @@ export async function POST(request: NextRequest) {
         );
       }
       throw err;
+    } finally {
+      if (timeoutId !== undefined) clearTimeout(timeoutId);
     }
 
     if (!result.success || !result.data) {

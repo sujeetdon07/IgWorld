@@ -179,12 +179,15 @@ export function CarouselSlider({ items, shortcode }: CarouselSliderProps) {
                       poster={item.thumbnailUrl}
                       controls
                       playsInline
+                      preload="metadata"
                       className="w-full h-full object-contain"
                     />
                   ) : (
                     <img
                       src={item.directUrl || item.thumbnailUrl}
                       alt={`Slide ${idx + 1}`}
+                      loading="lazy"
+                      decoding="async"
                       referrerPolicy="no-referrer"
                       crossOrigin="anonymous"
                       className="w-full h-full object-cover"
@@ -254,6 +257,7 @@ export function CarouselSlider({ items, shortcode }: CarouselSliderProps) {
                 poster={currentItem.thumbnailUrl}
                 controls
                 playsInline
+                preload="metadata"
                 className="w-full h-full object-contain"
               />
             ) : (
@@ -261,6 +265,7 @@ export function CarouselSlider({ items, shortcode }: CarouselSliderProps) {
                 key={currentItem.directUrl}
                 src={currentItem.directUrl || currentItem.thumbnailUrl}
                 alt={`Slide ${currentIndex + 1} of ${items.length}`}
+                decoding="async"
                 referrerPolicy="no-referrer"
                 crossOrigin="anonymous"
                 className="w-full h-full object-contain"

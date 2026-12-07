@@ -1,22 +1,13 @@
-import type { Metadata } from "next";
 import { Breadcrumbs } from "@/components/seo/Breadcrumbs";
 import { Mail, Clock, Globe } from "lucide-react";
+import { buildPageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
+export const metadata = buildPageMetadata({
   title: "Contact Us & Support",
   description:
     "Get in touch with the IgWorld technical team for support, feature requests, partnership, or legal inquiries.",
-  alternates: {
-    canonical: "/contact",
-  },
-  openGraph: {
-    title: "Contact Us & Support",
-    description:
-      "Get in touch with the IgWorld technical team for support, feature requests, partnership, or legal inquiries.",
-    url: "/contact",
-    type: "website",
-  },
-};
+  path: "/contact",
+});
 
 export default function ContactPage() {
   return (
