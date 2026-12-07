@@ -2,6 +2,8 @@ import Script from "next/script";
 import type { Metadata, Viewport } from "next";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
+import { VidoraPromoBar } from "@/components/layout/VidoraPromoBar";
+import { VidoraFlashCard } from "@/components/layout/VidoraFlashCard";
 import { StructuredData } from "@/components/seo/StructuredData";
 import { SITE_URL } from "@/lib/constants";
 import "./globals.css";
@@ -54,6 +56,40 @@ export const metadata: Metadata = {
     "reels downloader online",
     "instagram profile picture downloader hd",
     "instagram share link downloader",
+    "instagram pfp downloader",
+    "instagram profile downloader",
+    "instagram profile picture download",
+    "download instagram profile picture",
+    "instagram profile photo download",
+    "insta dp download",
+    "download profile Instagram",
+    "instagram profile photo downloader",
+    "instagram profile pic downloader",
+    "insta profile pic downloader",
+    "insta profile download",
+    "insta profile pic download",
+    "instagram story download 1080p",
+    "insta pdp",
+    "download ig pfp",
+    "instagram profile picture downloader",
+    "download ig profile",
+    "insta profile downloader",
+    "download instagram profile picture hd",
+    "ig profile picture downloader",
+    "download insta profile pic",
+    "instagram post download high resolution",
+    "instagram carousel download images",
+    "instagram profile down",
+    "ig carousel download",
+    "insta pfp download",
+    "how to download instagram profile picture",
+    "profile picture download",
+    "instagram profile dl",
+    "download instagram photo profile",
+    "download instagram profile pic",
+    "instagram download profile picture",
+    "instagram profile picture hd",
+    "insta profile picture downloader",
   ],
   authors: [{ name: "IgWorld Team" }],
   creator: "IgWorld",
@@ -139,9 +175,11 @@ export default function RootLayout({
           description="Free online Instagram downloader for Reels, Stories, Carousels, Photos, and Videos in HD."
           url={SITE_URL}
         />
+        <VidoraPromoBar />
         <Navbar />
         <main className="flex-1">{children}</main>
         <Footer />
+        <VidoraFlashCard />
       </body>
     </html>
   );

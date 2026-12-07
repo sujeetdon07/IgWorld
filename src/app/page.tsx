@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import {
   Film,
   History,
@@ -14,12 +15,14 @@ import {
   Zap,
   Sliders,
   Video,
-  Tv
+  Tv,
+  Play,
+  ExternalLink
 } from "lucide-react";
 import { DownloaderForm } from "@/components/downloader/DownloaderForm";
 import { FaqAccordion } from "@/components/seo/FaqAccordion";
 import { AdSlot } from "@/components/monetization/AdSlot";
-import { CONTENT_UPDATED, TOOLS, SITE_URL } from "@/lib/constants";
+import { CONTENT_UPDATED, TOOLS, SITE_URL, VIDORA_PLAYER_APP } from "@/lib/constants";
 import { buildPageMetadata } from "@/lib/seo";
 
 export const metadata = buildPageMetadata({
@@ -57,6 +60,40 @@ export const metadata = buildPageMetadata({
     "instagram share link downloader",
     "download instagram reels without watermark",
     "save instagram reels to iphone camera roll",
+    "instagram pfp downloader",
+    "instagram profile downloader",
+    "instagram profile picture download",
+    "download instagram profile picture",
+    "instagram profile photo download",
+    "insta dp download",
+    "download profile Instagram",
+    "instagram profile photo downloader",
+    "instagram profile pic downloader",
+    "insta profile pic downloader",
+    "insta profile download",
+    "insta profile pic download",
+    "instagram story download 1080p",
+    "insta pdp",
+    "download ig pfp",
+    "instagram profile picture downloader",
+    "download ig profile",
+    "insta profile downloader",
+    "download instagram profile picture hd",
+    "ig profile picture downloader",
+    "download insta profile pic",
+    "instagram post download high resolution",
+    "instagram carousel download images",
+    "instagram profile down",
+    "ig carousel download",
+    "insta pfp download",
+    "how to download instagram profile picture",
+    "profile picture download",
+    "instagram profile dl",
+    "download instagram photo profile",
+    "download instagram profile pic",
+    "instagram download profile picture",
+    "instagram profile picture hd",
+    "insta profile picture downloader",
   ],
 });
 
@@ -578,6 +615,52 @@ export default function HomePage() {
               In Chrome, Firefox, Edge, or Safari on desktop, clicking Download saves the original MP4 or JPG straight to your browser&apos;s default <strong>Downloads</strong> directory with a clean filename.
             </p>
           </div>
+        </div>
+      </section>
+
+      {/* 6B. COMPANION ANDROID PLAYER PROMO (VIDORA PLAYER) */}
+      <section className="max-w-[920px] mx-auto px-4">
+        <div className="colorful-card p-5 sm:p-8 grid grid-cols-1 md:grid-cols-12 items-center gap-6 border border-[#e1306c]/25 bg-gradient-to-br from-[#833ab4]/5 via-[#e1306c]/5 to-[#f77737]/5">
+          <div className="md:col-span-6 space-y-3">
+            <div className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-[#e1306c]">
+              <span>Recommended Companion App for Android</span>
+            </div>
+            <h2 className="text-xl sm:text-2xl font-extrabold text-[var(--text-primary)] tracking-tight">
+              Watch Your Downloaded Reels Offline with {VIDORA_PLAYER_APP.name}
+            </h2>
+            <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
+              Saved MP4 Reels, Stories, and IGTV videos using IgWorld? Play and organize your offline video library smoothly on Android with {VIDORA_PLAYER_APP.name} on Google Play.
+            </p>
+            <div className="pt-1">
+              <a
+                href={VIDORA_PLAYER_APP.playStoreUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full sm:w-auto px-5 py-3 rounded-xl btn-gradient-insta font-semibold text-sm inline-flex items-center justify-center gap-2 select-none"
+              >
+                <Play className="w-4 h-4 fill-current" />
+                <span>Get on Google Play</span>
+                <ExternalLink className="w-3.5 h-3.5 stroke-[2]" />
+              </a>
+            </div>
+          </div>
+
+          <a
+            href={VIDORA_PLAYER_APP.playStoreUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="md:col-span-6 block rounded-2xl overflow-hidden border border-[var(--border-subtle)] shadow-md hover:shadow-xl transition-shadow"
+            aria-label="Get Vidora Player on Google Play"
+          >
+            <Image
+              src="/vidora-promo.svg"
+              alt="Vidora Player — Watch saved Instagram Reels and MP4 videos offline on Android"
+              width={1200}
+              height={720}
+              unoptimized
+              className="w-full h-auto block"
+            />
+          </a>
         </div>
       </section>
 

@@ -43,7 +43,7 @@ const nextConfig: NextConfig = {
         ],
       },
       {
-        source: "/:asset(logo\\.png|logo\\.webp|favicon\\.ico|manifest\\.json)",
+        source: "/:asset(logo\\.png|logo\\.webp|favicon\\.ico|manifest\\.json|vidora-promo\\.svg)",
         headers: [
           {
             key: "Cache-Control",

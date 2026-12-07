@@ -15,10 +15,13 @@ import {
   Tv,
   Bookmark,
   ChevronDown,
-  HelpCircle
+  HelpCircle,
+  Play,
+  ExternalLink
 } from "lucide-react";
 import Image from "next/image";
 import { ThemeToggle } from "./ThemeToggle";
+import { VIDORA_PLAYER_APP } from "@/lib/constants";
 
 const QUICK_NAV_TOOLS = [
   { name: "Reels", href: "/instagram-reels-downloader", icon: Film },
@@ -157,8 +160,20 @@ export function Navbar() {
           </div>
         </nav>
 
-        {/* Right Controls: Theme Toggle & Mobile Menu Trigger */}
+        {/* Right Controls: Vidora App CTA, Theme Toggle & Mobile Menu Trigger */}
         <div className="flex items-center gap-2">
+          <a
+            href={VIDORA_PLAYER_APP.playStoreUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 h-8 sm:h-9 px-2.5 sm:px-3.5 rounded-lg btn-gradient-insta text-xs font-semibold shadow-xs shrink-0 select-none"
+            title="Download Vidora Player on Google Play"
+          >
+            <Play className="w-3.5 h-3.5 fill-current shrink-0" />
+            <span className="hidden sm:inline">Vidora App</span>
+            <span className="sm:hidden">App</span>
+          </a>
+
           <ThemeToggle />
 
           <button
@@ -204,6 +219,19 @@ export function Navbar() {
           </div>
 
           <div className="border-t border-[var(--border-subtle)] pt-2 mt-3 space-y-1">
+            <a
+              href={VIDORA_PLAYER_APP.playStoreUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => setMobileMenuOpen(false)}
+              className="flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold bg-[var(--accent-subtle)] text-[#e1306c] border border-[#e1306c]/20 transition-colors"
+            >
+              <span className="flex items-center gap-3">
+                <Play className="w-4 h-4 fill-current shrink-0" />
+                <span>Get {VIDORA_PLAYER_APP.name} (Android)</span>
+              </span>
+              <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+            </a>
             <Link
               href="/contact"
               onClick={() => setMobileMenuOpen(false)}

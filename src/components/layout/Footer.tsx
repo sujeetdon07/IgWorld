@@ -1,6 +1,6 @@
 import Link from "next/link";
 import Image from "next/image";
-import { TOOLS, LEGAL_PAGES } from "@/lib/constants";
+import { TOOLS, LEGAL_PAGES, VIDORA_PLAYER_APP } from "@/lib/constants";
 
 export function Footer() {
   return (
@@ -129,6 +129,16 @@ export function Footer() {
                 <Link href="/dmca" className="hover:text-[var(--text-primary)] transition-colors">
                   DMCA Takedown
                 </Link>
+              </li>
+              <li>
+                <a
+                  href={VIDORA_PLAYER_APP.playStoreUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[#e1306c] font-semibold hover:underline transition-colors"
+                >
+                  {VIDORA_PLAYER_APP.name} (Google Play)
+                </a>
               </li>
             </ul>
           </div>

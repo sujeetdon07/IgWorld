@@ -15,9 +15,11 @@ import {
   Image as ImageIcon,
   Loader2,
   ExternalLink,
-  Music2
+  Music2,
+  Play
 } from "lucide-react";
 import { ExtractedMediaData } from "@/lib/types/api";
+import { VIDORA_PLAYER_APP } from "@/lib/constants";
 
 const CarouselSlider = dynamic(
   () => import("./CarouselSlider").then((mod) => mod.CarouselSlider),
@@ -422,6 +424,34 @@ export function ResultCard({ data, onReset }: ResultCardProps) {
               )}
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Contextual Companion App Callout for Video Downloads */}
+      {data.media.some((item) => item.type === "video") && (
+        <div className="p-3 rounded-xl bg-[var(--bg-surface-secondary)] border border-[var(--border-subtle)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5 text-xs">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#833ab4] via-[#e1306c] to-[#f77737] text-white flex items-center justify-center shrink-0 shadow-xs">
+              <Play className="w-3.5 h-3.5 fill-current" />
+            </div>
+            <div>
+              <p className="font-semibold text-[var(--text-primary)]">
+                Play saved MP4 videos offline on Android with {VIDORA_PLAYER_APP.name}
+              </p>
+              <p className="text-[11px] text-[var(--text-muted)]">
+                Lightweight offline media player for your downloaded Reels and clips.
+              </p>
+            </div>
+          </div>
+          <a
+            href={VIDORA_PLAYER_APP.playStoreUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="w-full sm:w-auto px-3 py-1.5 rounded-lg btn-gradient-insta font-semibold text-xs flex items-center justify-center gap-1.5 shrink-0"
+          >
+            <span>Get Vidora</span>
+            <ExternalLink className="w-3 h-3 stroke-[2]" />
+          </a>
         </div>
       )}
 
