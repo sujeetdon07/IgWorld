@@ -5,32 +5,16 @@ import Image from "next/image";
 import { X, ExternalLink, Play } from "lucide-react";
 import { VIDOVISTA_APP } from "@/lib/constants";
 
-const POPUP_DISMISS_KEY = "igworld_vidovista_popup_dismissed_at";
-const POPUP_COOLDOWN_MS = 24 * 60 * 60 * 1000;
-
 export function VidoVistaPromoModal() {
   const [visible, setVisible] = useState(false);
 
   const handleDismiss = useCallback(() => {
     setVisible(false);
-    try {
-      localStorage.setItem(POPUP_DISMISS_KEY, Date.now().toString());
-    } catch {
-      // Non-fatal
-    }
   }, []);
 
   useEffect(() => {
-    try {
-      const dismissedAt = parseInt(localStorage.getItem(POPUP_DISMISS_KEY) || "0", 10);
-      if (!dismissedAt || Date.now() - dismissedAt > POPUP_COOLDOWN_MS) {
-        const timer = setTimeout(() => setVisible(true), 450);
-        return () => clearTimeout(timer);
-      }
-    } catch {
-      const timer = setTimeout(() => setVisible(true), 450);
-      return () => clearTimeout(timer);
-    }
+    const timer = setTimeout(() => setVisible(true), 450);
+    return () => clearTimeout(timer);
   }, []);
 
   useEffect(() => {

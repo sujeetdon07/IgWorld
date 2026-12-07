@@ -266,7 +266,7 @@ const EXPLORE_TOOL_META: Record<string, { bg: string; text: string; border: stri
 
 export default function HomePage() {
   return (
-    <div className="space-y-16 pb-20">
+    <div className="space-y-14 sm:space-y-16 pb-20">
       {/* Schema.org Structured Data */}
       <script
         type="application/ld+json"
@@ -274,36 +274,36 @@ export default function HomePage() {
       />
 
       {/* 1. PRIMARY HERO & DOWNLOADER DOCK WITH AMBIENT AURORA MESH */}
-      <section className="relative pt-3 sm:pt-6 pb-2 px-4 sm:px-6 lg:px-8 text-center overflow-hidden">
+      <section className="relative pt-7 sm:pt-10 pb-4 px-4 sm:px-6 lg:px-8 text-center overflow-hidden">
         <div className="ambient-aura-pink" />
         <div className="ambient-aura-orange" />
         <div className="ambient-aura-purple" />
 
-        <div className="relative z-10 max-w-[860px] mx-auto space-y-2 sm:space-y-3">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)]/85 backdrop-blur-md text-[var(--text-secondary)] text-[11px] sm:text-xs font-semibold shadow-xs">
+        <div className="relative z-10 max-w-[860px] mx-auto">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 mb-4 sm:mb-5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)]/85 backdrop-blur-md text-[var(--text-secondary)] text-[11px] sm:text-xs font-semibold shadow-xs">
             <span className="relative flex h-2 w-2">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#10b981] opacity-75"></span>
               <span className="relative inline-flex rounded-full h-2 w-2 bg-[#10b981]"></span>
             </span>
-            <span>Direct Instagram CDN</span>
+            <span className="font-bold text-[var(--text-primary)]">IgWorld</span>
             <span className="text-[var(--text-muted)]">•</span>
             <span className="text-[#e1306c] font-bold">Original Quality</span>
-            <span className="text-[var(--text-muted)]">•</span>
-            <span>Zero Login</span>
+            <span className="text-[var(--text-muted)] hidden xs:inline">•</span>
+            <span className="hidden xs:inline">Zero Login</span>
           </div>
 
-          <h1 className="text-2xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-[var(--text-primary)] leading-[1.12]">
+          <h1 className="text-[28px] sm:text-5xl font-extrabold tracking-tight text-[var(--text-primary)] leading-[1.15]">
             Download Instagram{" "}
             <span className="gradient-text-insta">Videos, Reels</span> &amp; Photos
           </h1>
 
-          <p className="text-xs sm:text-base text-[var(--text-secondary)] max-w-2xl mx-auto leading-snug sm:leading-relaxed">
-            Paste any public Instagram link—including <code className="px-1 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--text-primary)] text-[11px] sm:text-xs">instagram.com/share/</code> links—to save MP4 videos or JPG photos without login.
+          <p className="mt-3 sm:mt-4 text-xs sm:text-[15px] text-[var(--text-secondary)] max-w-3xl mx-auto leading-relaxed">
+            Save public Instagram <strong className="font-semibold text-[var(--text-primary)]">Reels with original audio</strong>, <strong className="font-semibold text-[var(--text-primary)]">HD photos</strong>, <strong className="font-semibold text-[var(--text-primary)]">carousel slides</strong>, <strong className="font-semibold text-[var(--text-primary)]">24-hour Stories</strong>, <strong className="font-semibold text-[var(--text-primary)]">Highlights</strong>, and <strong className="font-semibold text-[var(--text-primary)]">full-size Profile Pictures (DP)</strong> in the original MP4 or JPG quality—with zero watermarks, apps, or login. Paste any public link, <code className="px-1.5 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--text-primary)] text-[11px] sm:text-xs border border-[var(--border-subtle)]">instagram.com/share/</code> link, or <code className="px-1.5 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--text-primary)] text-[11px] sm:text-xs border border-[var(--border-subtle)]">@username</code> below.
           </p>
         </div>
 
         {/* Downloader Dock */}
-        <div className="relative z-10 mt-4 sm:mt-5">
+        <div className="relative z-10 mt-6 sm:mt-8">
           <DownloaderForm
             toolType="reels"
             showTabs={true}
@@ -364,15 +364,15 @@ export default function HomePage() {
           </Link>
           .
         </p>
-        <div className="overflow-x-auto rounded-xl border border-[var(--border-subtle)]">
+        <div className="overflow-x-auto rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-xs">
           <table className="w-full text-left text-xs sm:text-sm">
             <caption className="sr-only">Supported Instagram formats, links, and constraints</caption>
             <thead className="bg-[var(--bg-subtle)] text-[var(--text-primary)]">
               <tr>
-                <th className="px-3 py-2 font-semibold">Content Type</th>
-                <th className="px-3 py-2 font-semibold">Accepted Link / Input</th>
-                <th className="px-3 py-2 font-semibold">Saved Format</th>
-                <th className="px-3 py-2 font-semibold">Availability</th>
+                <th className="px-4 py-3 font-semibold">Content Type</th>
+                <th className="px-4 py-3 font-semibold">Accepted Link / Input</th>
+                <th className="px-4 py-3 font-semibold">Saved Format</th>
+                <th className="px-4 py-3 font-semibold">Availability</th>
               </tr>
             </thead>
             <tbody>
@@ -386,11 +386,11 @@ export default function HomePage() {
                 ["Profile Picture (DP)", "@username or instagram.com/username/", "JPG (up to 1080×1080)", "Public profiles"],
                 ["Private Account", "Any private profile or follower-only link", "Not supported", "Blocked by design"],
               ].map(([format, link, file, availability]) => (
-                <tr key={format} className="border-t border-[var(--border-subtle)]">
-                  <td className="px-3 py-2 font-medium text-[var(--text-primary)]">{format}</td>
-                  <td className="px-3 py-2 font-mono text-[11px] sm:text-xs">{link}</td>
-                  <td className="px-3 py-2">{file}</td>
-                  <td className="px-3 py-2">{availability}</td>
+                <tr key={format} className="border-t border-[var(--border-subtle)] hover:bg-[var(--bg-subtle)]/50 transition-colors">
+                  <td className="px-4 py-3 font-semibold text-[var(--text-primary)]">{format}</td>
+                  <td className="px-4 py-3 font-mono text-[11px] sm:text-xs">{link}</td>
+                  <td className="px-4 py-3">{file}</td>
+                  <td className="px-4 py-3">{availability}</td>
                 </tr>
               ))}
             </tbody>
