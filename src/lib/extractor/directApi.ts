@@ -137,8 +137,12 @@ export interface InstagramRawItem {
   pk?: string | number;
   media_type?: number;
   product_type?: string;
+  is_video?: boolean;
+  display_uri?: string;
   video_duration?: number;
-  video_versions?: Array<{ url: string }>;
+  video_url?: string;
+  playable_url?: string;
+  video_versions?: Array<{ url: string; width?: number; height?: number; type?: number }>;
   image_versions2?: {
     candidates?: Array<{ url: string; width?: number; height?: number }>;
     items?: Array<{ url: string; width?: number; height?: number }>;
@@ -173,6 +177,26 @@ export interface InstagramRawItem {
   taken_at?: number;
 }
 
+function pickBestVideoUrl(item: InstagramRawItem): string | null {
+  if (Array.isArray(item.video_versions) && item.video_versions.length > 0) {
+    let best = item.video_versions[0];
+    let bestScore = (best?.width || 0) * (best?.height || 0);
+    for (let i = 1; i < item.video_versions.length; i++) {
+      const cand = item.video_versions[i];
+      if (!cand?.url) continue;
+      const score = (cand.width || 0) * (cand.height || 0);
+      if (!best?.url || score > bestScore) {
+        best = cand;
+        bestScore = score;
+      }
+    }
+    if (best?.url && best.url.startsWith("http")) return best.url;
+  }
+  if (item.video_url && item.video_url.startsWith("http")) return item.video_url;
+  if (item.playable_url && item.playable_url.startsWith("http")) return item.playable_url;
+  return null;
+}
+
 export function parseInstagramApiItem(
   item: InstagramRawItem,
   fallbackShortcode: string,
@@ -180,12 +204,19 @@ export function parseInstagramApiItem(
 ): MediaItem | null {
   if (!item) return null;
 
-  const isVideo = item.media_type === 2 || Boolean(item.video_versions);
-  const videoUrl = item.video_versions?.[0]?.url;
+  const videoUrl = pickBestVideoUrl(item);
+  const isVideo =
+    item.media_type === 2 ||
+    item.product_type === "clips" ||
+    item.is_video === true ||
+    Boolean(videoUrl);
   const imageUrl =
     item.image_versions2?.candidates?.[0]?.url ||
-    item.image_versions2?.items?.[0]?.url;
+    item.image_versions2?.items?.[0]?.url ||
+    item.display_uri;
 
+  // Never emit a cover photo in place of a video/Reel when the MP4 URL is absent
+  if (isVideo && !videoUrl) return null;
   if (!videoUrl && !imageUrl) return null;
 
   const primaryUrl = isVideo && videoUrl ? videoUrl : imageUrl || "";
@@ -224,68 +255,140 @@ export function parseInstagramApiItem(
   };
 }
 
+export function buildExtractedMediaFromRawItem(
+  item: InstagramRawItem,
+  shortcode: string,
+  sourceUrl: string,
+  isReelHint = false
+): ExtractedMediaData | null {
+  if (!item) return null;
+
+  if (!item.image_versions2?.candidates?.length && item.display_uri) {
+    item.image_versions2 = { candidates: [{ url: item.display_uri }] };
+  }
+
+  const rawCarouselItems = item.carousel_media;
+  let mediaItems: MediaItem[] = [];
+
+  if (Array.isArray(rawCarouselItems) && rawCarouselItems.length > 0) {
+    mediaItems = rawCarouselItems
+      .map((subItem, idx) => parseInstagramApiItem(subItem, shortcode, idx))
+      .filter((m): m is MediaItem => m !== null);
+  }
+
+  if (mediaItems.length === 0) {
+    const singleItem = parseInstagramApiItem(item, shortcode);
+    if (singleItem) {
+      mediaItems.push(singleItem);
+    }
+  }
+
+  if (mediaItems.length === 0) return null;
+
+  const isCarousel = mediaItems.length > 1 || item.media_type === 8;
+  const urlIndicatesReel = sourceUrl.includes("/reel/") || sourceUrl.includes("/reels/");
+  const isReel =
+    item.product_type === "clips" ||
+    urlIndicatesReel ||
+    (isReelHint && item.media_type === 2);
+
+  // If this URL or API metadata indicates a Reel/video clip and no video stream came back, let fallbacks try
+  if ((urlIndicatesReel || item.product_type === "clips") && !isCarousel && mediaItems[0].type !== "video") {
+    return null;
+  }
+
+  return {
+    id: shortcode,
+    shortcode,
+    type: isCarousel ? "carousel" : mediaItems[0].type,
+    isReel,
+    caption: item.caption?.text || undefined,
+    author: {
+      username: item.user?.username || "instagram_user",
+      fullName: item.user?.full_name,
+      avatarUrl: item.user?.profile_pic_url,
+      isVerified: item.user?.is_verified,
+    },
+    metrics: {
+      likes: item.like_count,
+      comments: item.comment_count,
+      views: item.view_count || item.play_count,
+    },
+    media: mediaItems,
+    sourceUrl,
+    timestamp: item.taken_at || Math.floor(Date.now() / 1000),
+  };
+}
+
 /**
- * Queries Instagram's media/info API when an optional production session is configured
+ * Queries Instagram's authenticated GraphQL (PolarisPostRootQuery) first and falls back to mobile media/info API
  */
 export async function extractWithSession(
   shortcode: string,
   sourceUrl: string,
-  sessionOverride?: string | null
+  sessionOverride?: string | null,
+  isReelHint = false
 ): Promise<ExtractedMediaData | null> {
   const headers = getInstagramSessionHeaders(sessionOverride);
   if (!headers) return null;
 
+  const sessionToken = headers.Cookie.match(/sessionid=([^;]+)/)?.[1]?.trim() || "";
+
+  // 1. Authenticated Web GraphQL (PolarisPostRootQuery -> full video_versions MP4 even for gated Reels)
+  if (sessionToken) {
+    let ctx = loggedInContextCache.get(sessionToken);
+    let warmHtml: string | null = null;
+    if (!ctx || ctx.expiresAt <= Date.now()) {
+      const resolved = await resolveLoggedInContextAndPage(
+        `https://www.instagram.com/p/${encodeURIComponent(shortcode)}/`,
+        sessionToken,
+        4500
+      );
+      ctx = resolved.ctx || undefined;
+      warmHtml = resolved.html;
+    }
+
+    if (ctx) {
+      let postRes = await queryPolarisPostGraphql(ctx, shortcode, sourceUrl, activePostDocId);
+      if (postRes.docNotFound) {
+        const html =
+          warmHtml ||
+          (
+            await resolveLoggedInContextAndPage(
+              `https://www.instagram.com/p/${encodeURIComponent(shortcode)}/`,
+              sessionToken,
+              4500
+            )
+          ).html;
+        if (html) {
+          const discoveredId = await discoverOperationDocIdFromHtml(
+            html,
+            "PolarisPostRootQuery_instagramRelayOperation"
+          );
+          if (discoveredId && discoveredId !== activePostDocId) {
+            activePostDocId = discoveredId;
+            postRes = await queryPolarisPostGraphql(ctx, shortcode, sourceUrl, discoveredId);
+          }
+        }
+      }
+
+      if (postRes.item) {
+        const extracted = buildExtractedMediaFromRawItem(postRes.item, shortcode, sourceUrl, isReelHint);
+        if (extracted) return extracted;
+      }
+    }
+  }
+
+  // 2. Legacy mobile media/info API fallback
   try {
     const mediaId = shortcodeToMediaId(shortcode);
     const apiUrl = `https://i.instagram.com/api/v1/media/${mediaId}/info/`;
 
-    const data = await fetchJsonWithTimeout<{ items?: InstagramRawItem[] }>(apiUrl, { headers }, 7000);
+    const data = await fetchJsonWithTimeout<{ items?: InstagramRawItem[] }>(apiUrl, { headers }, 3500);
     const item = data?.items?.[0];
     if (!item) return null;
 
-    // Check if this post is a multi-item carousel (album)
-    const rawCarouselItems = item.carousel_media;
-    let mediaItems: MediaItem[] = [];
-
-    if (Array.isArray(rawCarouselItems) && rawCarouselItems.length > 0) {
-      mediaItems = rawCarouselItems
-        .map((subItem, idx) => parseInstagramApiItem(subItem, shortcode, idx))
-        .filter((m): m is MediaItem => m !== null);
-    }
-
-    if (mediaItems.length === 0) {
-      const singleItem = parseInstagramApiItem(item, shortcode);
-      if (singleItem) {
-        mediaItems.push(singleItem);
-      }
-    }
-
-    if (mediaItems.length === 0) return null;
-
-    const isCarousel = mediaItems.length > 1 || item.media_type === 8;
-    const postType = isCarousel ? "carousel" : mediaItems[0].type;
-
-    return {
-      id: shortcode,
-      shortcode,
-      type: postType,
-      isReel: item.product_type === "clips" || sourceUrl.includes("/reel/"),
-      caption: item.caption?.text || undefined,
-      author: {
-        username: item.user?.username || "instagram_user",
-        fullName: item.user?.full_name,
-        avatarUrl: item.user?.profile_pic_url,
-        isVerified: item.user?.is_verified,
-      },
-      metrics: {
-        likes: item.like_count,
-        comments: item.comment_count,
-        views: item.view_count || item.play_count,
-      },
-      media: mediaItems,
-      sourceUrl,
-      timestamp: Math.floor(Date.now() / 1000),
-    };
+    return buildExtractedMediaFromRawItem(item, shortcode, sourceUrl, isReelHint);
   } catch {
     return null;
   }
@@ -299,26 +402,6 @@ export interface InstagramReelTray {
   created_at?: number;
 }
 
-/**
- * Fetches story reels or highlight reels for specified reel IDs
- * (e.g. user ID for active stories, or highlight:ID for highlight collection)
- */
-export async function fetchReelsMedia(
-  reelIds: string[],
-  sessionOverride?: string | null
-): Promise<Record<string, InstagramReelTray> | null> {
-  const headers = getInstagramSessionHeaders(sessionOverride);
-  if (!headers || reelIds.length === 0) return null;
-
-  const query = reelIds.map((id) => encodeURIComponent(id)).join(",");
-  const apiUrl = `https://i.instagram.com/api/v1/feed/reels_media/?reel_ids=${query}`;
-  const data = await fetchJsonWithTimeout<{ reels?: Record<string, InstagramReelTray> }>(
-    apiUrl,
-    { headers },
-    7500
-  );
-  return data?.reels || null;
-}
 
 function decodeEscapedUrl(raw: string): string {
   try {
@@ -481,6 +564,10 @@ export function parseUserFromProfileHtml(
 
 const PROFILE_PAGE_CONTENT_QUERY = "PolarisProfilePageContentQuery";
 const DEFAULT_PROFILE_DOC_ID = "29367295022924226";
+const POST_ROOT_QUERY = "PolarisPostRootQuery";
+const DEFAULT_POST_ROOT_DOC_ID = "29317772057850588";
+const STORIES_STANDALONE_QUERY = "PolarisStoriesV3ReelPageStandaloneQuery";
+const DEFAULT_STORIES_DOC_ID = "39989351314045574";
 
 interface LoggedInWebContext {
   uid: string;
@@ -493,6 +580,8 @@ interface LoggedInWebContext {
 
 const loggedInContextCache = new Map<string, LoggedInWebContext>();
 let activeProfileDocId = DEFAULT_PROFILE_DOC_ID;
+let activePostDocId = DEFAULT_POST_ROOT_DOC_ID;
+let activeStoriesDocId = DEFAULT_STORIES_DOC_ID;
 
 function mergeCookieStrings(existing: string, setCookies: string[]): string {
   const jar = new Map<string, string>();
@@ -516,11 +605,11 @@ function extractUidFromSession(sessionToken: string): string {
   }
 }
 
-async function resolveLoggedInContextAndUserId(
-  cleanUser: string,
+async function resolveLoggedInContextAndPage(
+  pageUrl: string,
   sessionToken: string,
   timeoutMs = 5000
-): Promise<{ ctx: LoggedInWebContext | null; userId: string | null; html: string | null }> {
+): Promise<{ ctx: LoggedInWebContext | null; html: string | null }> {
   const uid = extractUidFromSession(sessionToken);
   const baseCookie = uid ? `sessionid=${sessionToken}; ds_user_id=${uid}` : `sessionid=${sessionToken}`;
   const controller = new AbortController();
@@ -528,7 +617,7 @@ async function resolveLoggedInContextAndUserId(
 
   try {
     const client = getBrowserClient();
-    const res = await client.fetch(`https://www.instagram.com/${encodeURIComponent(cleanUser)}/`, {
+    const res = await client.fetch(pageUrl, {
       signal: controller.signal,
       headers: {
         Cookie: baseCookie,
@@ -536,21 +625,14 @@ async function resolveLoggedInContextAndUserId(
         "Accept-Language": "en-US,en;q=0.9",
       },
     });
-    if (!res.ok) return { ctx: null, userId: null, html: null };
+    if (!res.ok) return { ctx: null, html: null };
 
     const setCookies = typeof res.headers.getSetCookie === "function" ? res.headers.getSetCookie() : [];
     let cookie = mergeCookieStrings(baseCookie, setCookies);
     const html = await res.text();
 
-    const userId =
-      html.match(/"profilePage_(\d+)"/)?.[1] ||
-      html.match(/"profile_id":"(\d+)"/)?.[1] ||
-      html.match(/"props":\{[^}]{0,300}"id":"(\d+)"/)?.[1] ||
-      parseUserFromProfileHtml(html, cleanUser)?.pk?.toString() ||
-      null;
-
     if (html.includes("not-logged-in")) {
-      return { ctx: null, userId, html };
+      return { ctx: null, html };
     }
 
     const csrf =
@@ -564,7 +646,7 @@ async function resolveLoggedInContextAndUserId(
     const lsd = html.match(/"LSD",\[\],\{"token":"([^"]+)"/)?.[1] || "";
 
     if (!dtsg || !csrf) {
-      return { ctx: null, userId, html };
+      return { ctx: null, html };
     }
 
     const ctx: LoggedInWebContext = {
@@ -576,15 +658,18 @@ async function resolveLoggedInContextAndUserId(
       expiresAt: Date.now() + 8 * 60_000,
     };
     loggedInContextCache.set(sessionToken, ctx);
-    return { ctx, userId, html };
+    return { ctx, html };
   } catch {
-    return { ctx: null, userId: null, html: null };
+    return { ctx: null, html: null };
   } finally {
     clearTimeout(timeoutId);
   }
 }
 
-async function discoverProfilePageDocIdFromHtml(html: string): Promise<string | null> {
+async function discoverOperationDocIdFromHtml(
+  html: string,
+  operationKey: string
+): Promise<string | null> {
   const urls = [
     ...new Set(
       [
@@ -598,6 +683,7 @@ async function discoverProfilePageDocIdFromHtml(html: string): Promise<string | 
   // Prioritize English localization / bootloader bundles where Relay operation IDs live
   const prioritized = urls.filter((u) => u.includes("/l/en_US") || u.includes("xm4pr") || u.includes("FdYTq"));
   const candidates = (prioritized.length > 0 ? prioritized : urls).slice(0, 60);
+  const pattern = new RegExp(`${operationKey}[^\\n]{0,160}exports="(\\d+)"`);
 
   let foundId: string | null = null;
   for (let i = 0; i < candidates.length && !foundId; i += 20) {
@@ -610,7 +696,7 @@ async function discoverProfilePageDocIdFromHtml(html: string): Promise<string | 
           const res = await fetch(u, { signal: controller.signal });
           if (!res.ok) return;
           const js = await res.text();
-          const m = js.match(/PolarisProfilePageContentQuery_instagramRelayOperation[^\n]{0,160}exports="(\d+)"/);
+          const m = js.match(pattern);
           if (m?.[1]) foundId = m[1];
         } catch {
           // Ignore bundle fetch errors
@@ -621,6 +707,225 @@ async function discoverProfilePageDocIdFromHtml(html: string): Promise<string | 
     );
   }
   return foundId;
+}
+
+async function queryPolarisPostGraphql(
+  ctx: LoggedInWebContext,
+  shortcode: string,
+  sourceUrl: string,
+  docId: string,
+  timeoutMs = 5000
+): Promise<{ item: InstagramRawItem | null; docNotFound?: boolean }> {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+
+  const variables = {
+    shortcode,
+    include_longform_landscape_cover: false,
+    __relay_internal__pv__PolarisDSA16EntrypointEnabledrelayprovider: false,
+    __relay_internal__pv__PolarisAdDebugToolEnabledrelayprovider: false,
+    __relay_internal__pv__PolarisShortDramaEnabledrelayprovider: false,
+    __relay_internal__pv__PolarisProductTagIndicatorEnabledrelayprovider: false,
+    __relay_internal__pv__PolarisThreadsStyleCommentsEnabledrelayprovider: false,
+    __relay_internal__pv__PolarisMultiCaptionCarouselEnabledrelayprovider: false,
+  };
+
+  try {
+    const client = getBrowserClient();
+    const res = await client.fetch("https://www.instagram.com/api/graphql", {
+      method: "POST",
+      signal: controller.signal,
+      headers: {
+        Cookie: ctx.cookie,
+        "X-CSRFToken": ctx.csrf,
+        "X-FB-LSD": ctx.lsd,
+        "X-IG-App-ID": "936619743392459",
+        "X-FB-Friendly-Name": POST_ROOT_QUERY,
+        "Content-Type": "application/x-www-form-urlencoded",
+        Origin: "https://www.instagram.com",
+        Referer: sourceUrl.startsWith("http") ? sourceUrl : `https://www.instagram.com/p/${shortcode}/`,
+      },
+      body: new URLSearchParams({
+        av: ctx.uid,
+        __user: "0",
+        __a: "1",
+        fb_dtsg: ctx.dtsg,
+        lsd: ctx.lsd,
+        fb_api_caller_class: "RelayModern",
+        fb_api_req_friendly_name: POST_ROOT_QUERY,
+        variables: JSON.stringify(variables),
+        server_timestamps: "true",
+        doc_id: docId,
+      }).toString(),
+    });
+
+    if (!res.ok) return { item: null };
+    const text = await res.text();
+    const parsed = JSON.parse(text) as {
+      data?: { xdt_api__v1__media__shortcode__web_info?: { items?: InstagramRawItem[] } };
+      errors?: Array<{ message?: string }>;
+    };
+
+    const errMsg = parsed?.errors?.[0]?.message || "";
+    if (errMsg.includes("was not found") || errMsg.includes("missing_required_variable_value")) {
+      return { item: null, docNotFound: true };
+    }
+
+    const item = parsed?.data?.xdt_api__v1__media__shortcode__web_info?.items?.[0] || null;
+    return { item };
+  } catch {
+    return { item: null };
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
+async function queryPolarisStoriesGraphql(
+  ctx: LoggedInWebContext,
+  reelIds: string[],
+  docId: string,
+  timeoutMs = 5500
+): Promise<{ reels: Record<string, InstagramReelTray> | null; docNotFound?: boolean }> {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+
+  const variables: Record<string, unknown> = {
+    reel_ids_arr: reelIds,
+    __relay_internal__pv__PolarisCommunityNoteStoriesLabelEnabledrelayprovider: false,
+  };
+  if (reelIds.some((id) => id.startsWith("highlight:"))) {
+    variables.is_highlight = true;
+  }
+
+  try {
+    const client = getBrowserClient();
+    const res = await client.fetch("https://www.instagram.com/api/graphql", {
+      method: "POST",
+      signal: controller.signal,
+      headers: {
+        Cookie: ctx.cookie,
+        "X-CSRFToken": ctx.csrf,
+        "X-FB-LSD": ctx.lsd,
+        "X-IG-App-ID": "936619743392459",
+        "X-FB-Friendly-Name": STORIES_STANDALONE_QUERY,
+        "Content-Type": "application/x-www-form-urlencoded",
+        Origin: "https://www.instagram.com",
+        Referer: "https://www.instagram.com/stories/",
+      },
+      body: new URLSearchParams({
+        av: ctx.uid,
+        __user: "0",
+        __a: "1",
+        fb_dtsg: ctx.dtsg,
+        lsd: ctx.lsd,
+        fb_api_caller_class: "RelayModern",
+        fb_api_req_friendly_name: STORIES_STANDALONE_QUERY,
+        variables: JSON.stringify(variables),
+        server_timestamps: "true",
+        doc_id: docId,
+      }).toString(),
+    });
+
+    if (!res.ok) return { reels: null };
+    const text = await res.text();
+    const parsed = JSON.parse(text) as {
+      data?: {
+        xdt_api__v1__feed__reels_media?: {
+          reels_media?: Array<InstagramReelTray & { id?: string | number }>;
+        };
+      };
+      errors?: Array<{ message?: string }>;
+    };
+
+    const errMsg = parsed?.errors?.[0]?.message || "";
+    if (errMsg.includes("was not found") || errMsg.includes("missing_required_variable_value")) {
+      return { reels: null, docNotFound: true };
+    }
+
+    const rawTrays = parsed?.data?.xdt_api__v1__feed__reels_media?.reels_media;
+    if (!Array.isArray(rawTrays)) return { reels: null };
+
+    const map: Record<string, InstagramReelTray> = {};
+    for (const tray of rawTrays) {
+      const key =
+        tray.id?.toString() ||
+        tray.user?.pk?.toString() ||
+        tray.user?.id?.toString();
+      if (key) {
+        map[key] = tray;
+      }
+    }
+    return { reels: map };
+  } catch {
+    return { reels: null };
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
+/**
+ * Fetches story reels or highlight reels for specified reel IDs
+ * (e.g. user ID for active stories, or highlight:ID for highlight collection)
+ */
+export async function fetchReelsMedia(
+  reelIds: string[],
+  sessionOverride?: string | null
+): Promise<Record<string, InstagramReelTray> | null> {
+  const headers = getInstagramSessionHeaders(sessionOverride);
+  if (!headers || reelIds.length === 0) return null;
+
+  const sessionToken = headers.Cookie.match(/sessionid=([^;]+)/)?.[1]?.trim() || "";
+
+  // 1. Authenticated Web GraphQL (PolarisStoriesV3ReelPageStandaloneQuery)
+  if (sessionToken) {
+    let ctx = loggedInContextCache.get(sessionToken);
+    let warmHtml: string | null = null;
+    if (!ctx || ctx.expiresAt <= Date.now()) {
+      const resolved = await resolveLoggedInContextAndPage(
+        "https://www.instagram.com/stories/instagram/",
+        sessionToken,
+        5000
+      );
+      ctx = resolved.ctx || undefined;
+      warmHtml = resolved.html;
+    }
+
+    if (ctx) {
+      let gqlRes = await queryPolarisStoriesGraphql(ctx, reelIds, activeStoriesDocId);
+      if (gqlRes.docNotFound) {
+        const html =
+          warmHtml ||
+          (
+            await resolveLoggedInContextAndPage(
+              "https://www.instagram.com/stories/instagram/",
+              sessionToken,
+              5000
+            )
+          ).html;
+        if (html) {
+          const discoveredId = await discoverOperationDocIdFromHtml(
+            html,
+            "PolarisStoriesV3ReelPageStandaloneQuery_instagramRelayOperation"
+          );
+          if (discoveredId && discoveredId !== activeStoriesDocId) {
+            activeStoriesDocId = discoveredId;
+            gqlRes = await queryPolarisStoriesGraphql(ctx, reelIds, discoveredId);
+          }
+        }
+      }
+      if (gqlRes.reels !== null) return gqlRes.reels;
+    }
+  }
+
+  // 2. Legacy mobile reels_media fallback
+  const query = reelIds.map((id) => encodeURIComponent(id)).join(",");
+  const apiUrl = `https://i.instagram.com/api/v1/feed/reels_media/?reel_ids=${query}`;
+  const data = await fetchJsonWithTimeout<{ reels?: Record<string, InstagramReelTray> }>(
+    apiUrl,
+    { headers },
+    4000
+  );
+  return data?.reels || null;
 }
 
 async function queryPolarisProfileGraphql(
@@ -741,11 +1046,23 @@ export async function fetchUserInfo(
     parsedFromHtml = html ? parseUserFromProfileHtml(html, cleanUser) : null;
     userId = parsedFromHtml?.pk?.toString() || parsedFromHtml?.id?.toString() || null;
   } else if (sessionToken) {
-    const resolved = await resolveLoggedInContextAndUserId(cleanUser, sessionToken, 5000);
+    const resolved = await resolveLoggedInContextAndPage(
+      `https://www.instagram.com/${encodeURIComponent(cleanUser)}/`,
+      sessionToken,
+      5000
+    );
     ctx = resolved.ctx;
-    userId = resolved.userId;
     html = resolved.html;
-    if (html) parsedFromHtml = parseUserFromProfileHtml(html, cleanUser);
+    if (html) {
+      parsedFromHtml = parseUserFromProfileHtml(html, cleanUser);
+      userId =
+        html.match(/"profilePage_(\d+)"/)?.[1] ||
+        html.match(/"profile_id":"(\d+)"/)?.[1] ||
+        html.match(/"props":\{[^}]{0,300}"id":"(\d+)"/)?.[1] ||
+        parsedFromHtml?.pk?.toString() ||
+        parsedFromHtml?.id?.toString() ||
+        null;
+    }
   }
 
   // 1. Authenticated Web GraphQL (PolarisProfilePageContentQuery -> full 1080x1080 hd_profile_pic_url_info)
@@ -754,9 +1071,20 @@ export async function fetchUserInfo(
     if (gqlRes.user) return gqlRes.user;
 
     if (gqlRes.docNotFound) {
-      const freshHtml = html || (await resolveLoggedInContextAndUserId(cleanUser, sessionToken, 4500)).html;
+      const freshHtml =
+        html ||
+        (
+          await resolveLoggedInContextAndPage(
+            `https://www.instagram.com/${encodeURIComponent(cleanUser)}/`,
+            sessionToken,
+            4500
+          )
+        ).html;
       if (freshHtml) {
-        const discoveredId = await discoverProfilePageDocIdFromHtml(freshHtml);
+        const discoveredId = await discoverOperationDocIdFromHtml(
+          freshHtml,
+          "PolarisProfilePageContentQuery_instagramRelayOperation"
+        );
         if (discoveredId && discoveredId !== activeProfileDocId) {
           activeProfileDocId = discoveredId;
           const retryRes = await queryPolarisProfileGraphql(ctx, userId, cleanUser, discoveredId);

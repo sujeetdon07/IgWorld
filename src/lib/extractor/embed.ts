@@ -21,17 +21,20 @@ function cleanInstagramCdnUrl(urlStr: string): string {
  */
 export async function extractFromEmbed(
   shortcode: string,
-  sourceUrl: string
+  sourceUrl: string,
+  isReelHint = false
 ): Promise<ExtractedMediaData | null> {
-  const isReel = sourceUrl.includes("/reel/") || sourceUrl.includes("/reels/");
+  const isReel = isReelHint || sourceUrl.includes("/reel/") || sourceUrl.includes("/reels/");
   const candidateUrls = isReel
     ? [
         `https://www.instagram.com/reel/${shortcode}/embed/`,
+        `https://www.instagram.com/reel/${shortcode}/embed/captioned/`,
         `https://www.instagram.com/p/${shortcode}/embed/`,
       ]
     : [
         `https://www.instagram.com/p/${shortcode}/embed/`,
         `https://www.instagram.com/reel/${shortcode}/embed/`,
+        `https://www.instagram.com/p/${shortcode}/embed/captioned/`,
       ];
 
   for (const embedUrl of candidateUrls) {
@@ -87,7 +90,7 @@ export async function extractFromEmbed(
         }
       }
 
-      // 2. Extract direct video_url from embedded JSON payload
+      // 2. Extract direct video_url / playable_url / <video src> from embedded payload
       let videoUrl: string | null = jsonLdVideoUrl;
       if (!videoUrl) {
         const videoIdx = html.indexOf("video_url");
@@ -97,6 +100,18 @@ export async function extractFromEmbed(
           if (match) {
             videoUrl = cleanInstagramCdnUrl(match[1]).split('"')[0];
           }
+        }
+      }
+      if (!videoUrl) {
+        const playableMatch = html.match(/"playable_url(?:_quality_hd)?"\s*:\s*"([^"]+)"/);
+        if (playableMatch?.[1]) {
+          videoUrl = cleanInstagramCdnUrl(playableMatch[1]);
+        }
+      }
+      if (!videoUrl) {
+        const videoTagMatch = html.match(/<video[^>]+src=["']([^"']+\.mp4[^"']*)["']/i);
+        if (videoTagMatch?.[1]) {
+          videoUrl = cleanInstagramCdnUrl(videoTagMatch[1]);
         }
       }
 
@@ -225,8 +240,13 @@ export async function extractFromEmbed(
           });
         } else {
           // Single Photo Post (multi-slide carousels are handled above via hasSidecar)
-          // If this was requested as a Reel and embed didn't contain a video stream, continue to other strategies
-          if (isReel) {
+          // If this is a Reel/Video post and embed omitted the MP4 stream, do not return the cover photo as the post result.
+          const pageLooksLikeVideo =
+            isReel ||
+            html.includes('"is_video":true') ||
+            html.includes('"GraphVideo"') ||
+            html.includes('"VideoObject"');
+          if (pageLooksLikeVideo) {
             continue;
           }
 
@@ -246,19 +266,8 @@ export async function extractFromEmbed(
         }
       }
 
-      // Fallback single item if empty
       if (mediaItems.length === 0) {
-        const isVid = Boolean(videoUrl);
-        const primaryUrl = videoUrl || imageUrl || "";
-        mediaItems.push({
-          id: shortcode,
-          type: isVid ? "video" : "image",
-          thumbnailUrl: imageUrl || videoUrl || "",
-          downloadUrl: `/api/v1/stream?url=${encodeURIComponent(primaryUrl)}&type=${isVid ? "mp4" : "jpg"}&filename=instagram_${shortcode}.${isVid ? "mp4" : "jpg"}`,
-          directUrl: primaryUrl,
-          extension: isVid ? "mp4" : "jpg",
-          quality: isVid ? "Full HD Video (1080p MP4)" : "Original High Resolution (JPG)",
-        });
+        continue;
       }
 
       const primaryType = mediaItems.length > 1 ? "carousel" : mediaItems[0].type;

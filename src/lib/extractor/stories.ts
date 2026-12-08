@@ -86,8 +86,8 @@ async function trySessionExtraction(
   sessionOverride?: string | null
 ): Promise<StoryExtractionResult | null> {
   try {
-    // If numeric storyId is provided, attempt direct media lookup first
-    if (parsed.storyId && /^\d+$/.test(parsed.storyId)) {
+    // If a non-numeric shortcode storyId is provided, attempt direct media lookup first
+    if (parsed.storyId && !/^\d+$/.test(parsed.storyId)) {
       const directData = await extractWithSession(parsed.storyId, safeUrl, sessionOverride);
       if (directData && directData.media.length > 0) {
         return {

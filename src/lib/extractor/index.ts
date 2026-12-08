@@ -115,33 +115,39 @@ export async function extractInstagramMedia(
 
     // 6. Media Extraction (Reels, Posts, Videos, Carousels, IGTV)
     if (parsed.shortcode) {
-      const isReel = preferredTool === "reels" || parsed.type === "reels" || safeUrl.includes("/reel/");
+      const isReel =
+        preferredTool === "reels" ||
+        parsed.type === "reels" ||
+        safeUrl.includes("/reel/") ||
+        safeUrl.includes("/reels/");
 
-      // Strategy 1: Optional Authenticated Session API (if configured by operator)
-      const sessionData = await extractWithSession(parsed.shortcode, safeUrl, sessionOverride);
+      // Strategy 1: Authenticated Web GraphQL / Session API (handles gated & age/music-restricted Reels)
+      const sessionData = await extractWithSession(parsed.shortcode, safeUrl, sessionOverride, isReel);
       if (sessionData) {
         mediaCache.set(cacheKey, sessionData);
         return { success: true, data: sessionData };
       }
 
-      // Strategy 2: Logged-out web GraphQL (current public post/Reel API)
-      const publicData = await extractFromPublicGraphql(parsed.shortcode, safeUrl);
+      // Strategy 2: Logged-out web GraphQL (public post/Reel API)
+      const publicData = await extractFromPublicGraphql(parsed.shortcode, safeUrl, isReel);
       if (publicData) {
         mediaCache.set(cacheKey, publicData);
         return { success: true, data: publicData };
       }
 
       // Strategy 3: Public Embed Graph
-      const embedData = await extractFromEmbed(parsed.shortcode, safeUrl);
+      const embedData = await extractFromEmbed(parsed.shortcode, safeUrl, isReel);
       if (embedData) {
         mediaCache.set(cacheKey, embedData);
         return { success: true, data: embedData };
       }
 
-      // Strategy 4: OpenGraph crawler simulation
+      // Strategy 4: OpenGraph crawler simulation (do not lock degraded cover-photo-only Reel results in cache)
       const ogData = await extractFromOpenGraph(parsed.shortcode, safeUrl, isReel);
       if (ogData) {
-        mediaCache.set(cacheKey, ogData);
+        if (!isReel || ogData.type === "video") {
+          mediaCache.set(cacheKey, ogData);
+        }
         return { success: true, data: ogData };
       }
     }
