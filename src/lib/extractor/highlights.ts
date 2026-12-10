@@ -2,8 +2,10 @@ import { ExtractedMediaData, MediaItem } from "../types/api";
 import { ParsedInstagramUrl } from "../security/sanitize";
 import { createInstagramError, InstagramExtractionError } from "./errors";
 import {
+  fetchReelsMedia,
   fetchReelsMediaAnonymous,
   fetchHighlightsFromAggregator,
+  getInstagramSessionHeaders,
   parseInstagramApiItem,
   InstagramRawItem,
 } from "./directApi";
@@ -13,11 +15,13 @@ export type HighlightExtractionResult =
   | InstagramExtractionError;
 
 /**
- * Retrieves a public Instagram Highlight without an account session.
+ * Retrieves a public Instagram Highlight via authenticated session GraphQL first,
+ * falling back to anonymous/public endpoints when unavailable.
  */
 export async function getHighlight(
   parsed: ParsedInstagramUrl,
-  safeUrl: string
+  safeUrl: string,
+  sessionOverride?: string | null
 ): Promise<HighlightExtractionResult> {
   const rawId = parsed.highlightId || parsed.shortcode;
   if (!rawId) {
@@ -31,6 +35,13 @@ export async function getHighlight(
 
   const highlightId = rawId.replace(/^highlight:/i, "");
 
+  // ─── STRATEGY 1: Authenticated Session GraphQL (Preferred) ─────────────────
+  if (getInstagramSessionHeaders(sessionOverride)) {
+    const sessionResult = await trySessionExtraction(highlightId, parsed, safeUrl, sessionOverride);
+    if (sessionResult) return sessionResult;
+  }
+
+  // ─── STRATEGY 2: Anonymous Web/Mobile API ─────────────────────────────────
   const anonymousResult = await tryAnonymousExtraction(highlightId, parsed, safeUrl);
   if (anonymousResult) return anonymousResult;
 
@@ -45,6 +56,23 @@ export async function getHighlight(
     "Paste the highlight link, such as instagram.com/stories/highlights/123456789/. Private accounts stay unavailable.",
     "highlights"
   );
+}
+
+// ─── Session highlight extraction ────────────────────────────────────────────
+
+async function trySessionExtraction(
+  highlightId: string,
+  parsed: ParsedInstagramUrl,
+  safeUrl: string,
+  sessionOverride?: string | null
+): Promise<HighlightExtractionResult | null> {
+  try {
+    const reelId = `highlight:${highlightId}`;
+    const reels = await fetchReelsMedia([reelId], sessionOverride);
+    return processHighlightReelsResponse(reels, reelId, highlightId, parsed, safeUrl);
+  } catch {
+    return null;
+  }
 }
 
 // ─── Logged-out highlight extraction ─────────────────────────────────────────

@@ -578,9 +578,40 @@ interface LoggedInWebContext {
 }
 
 const loggedInContextCache = new Map<string, LoggedInWebContext>();
+const blockedSessionCooldown = new Map<string, number>();
 let activeProfileDocId = DEFAULT_PROFILE_DOC_ID;
 let activePostDocId = DEFAULT_POST_ROOT_DOC_ID;
 let activeStoriesDocId = DEFAULT_STORIES_DOC_ID;
+
+function isSessionBlocked(sessionToken: string): boolean {
+  const until = blockedSessionCooldown.get(sessionToken);
+  if (!until) return false;
+  if (Date.now() > until) {
+    blockedSessionCooldown.delete(sessionToken);
+    return false;
+  }
+  return true;
+}
+
+function markSessionBlocked(sessionToken: string): void {
+  loggedInContextCache.delete(sessionToken);
+  blockedSessionCooldown.set(sessionToken, Date.now() + 60_000);
+}
+
+function parseAuthenticatedGraphqlJson<T>(text: string, sessionToken?: string): T | null {
+  const trimmed = text.trim();
+  if (!trimmed.startsWith("{")) {
+    if (trimmed.includes("__ar") || trimmed.includes("1357031")) {
+      if (sessionToken) markSessionBlocked(sessionToken);
+    }
+    return null;
+  }
+  try {
+    return JSON.parse(trimmed) as T;
+  } catch {
+    return null;
+  }
+}
 
 function mergeCookieStrings(existing: string, setCookies: string[]): string {
   const jar = new Map<string, string>();
@@ -609,6 +640,10 @@ async function resolveLoggedInContextAndPage(
   sessionToken: string,
   timeoutMs = 5000
 ): Promise<{ ctx: LoggedInWebContext | null; html: string | null }> {
+  if (isSessionBlocked(sessionToken)) {
+    return { ctx: null, html: null };
+  }
+
   const uid = extractUidFromSession(sessionToken);
   const baseCookie = uid ? `sessionid=${sessionToken}; ds_user_id=${uid}` : `sessionid=${sessionToken}`;
   const controller = new AbortController();
@@ -626,11 +661,23 @@ async function resolveLoggedInContextAndPage(
     });
     if (!res.ok) return { ctx: null, html: null };
 
+    const finalUrl = res.url || "";
+    if (
+      finalUrl.includes("/accounts/suspended") ||
+      finalUrl.includes("/challenge") ||
+      finalUrl.includes("/accounts/login") ||
+      finalUrl.includes("/consent")
+    ) {
+      markSessionBlocked(sessionToken);
+      return { ctx: null, html: null };
+    }
+
     const setCookies = typeof res.headers.getSetCookie === "function" ? res.headers.getSetCookie() : [];
     let cookie = mergeCookieStrings(baseCookie, setCookies);
     const html = await res.text();
 
     if (html.includes("not-logged-in")) {
+      markSessionBlocked(sessionToken);
       return { ctx: null, html };
     }
 
@@ -759,11 +806,11 @@ async function queryPolarisPostGraphql(
     });
 
     if (!res.ok) return { item: null };
-    const text = await res.text();
-    const parsed = JSON.parse(text) as {
+    const parsed = parseAuthenticatedGraphqlJson<{
       data?: { xdt_api__v1__media__shortcode__web_info?: { items?: InstagramRawItem[] } };
       errors?: Array<{ message?: string }>;
-    };
+    }>(await res.text());
+    if (!parsed) return { item: null };
 
     const errMsg = parsed?.errors?.[0]?.message || "";
     if (errMsg.includes("was not found") || errMsg.includes("missing_required_variable_value")) {
@@ -826,15 +873,15 @@ async function queryPolarisStoriesGraphql(
     });
 
     if (!res.ok) return { reels: null };
-    const text = await res.text();
-    const parsed = JSON.parse(text) as {
+    const parsed = parseAuthenticatedGraphqlJson<{
       data?: {
         xdt_api__v1__feed__reels_media?: {
           reels_media?: Array<InstagramReelTray & { id?: string | number }>;
         };
       };
       errors?: Array<{ message?: string }>;
-    };
+    }>(await res.text());
+    if (!parsed) return { reels: null };
 
     const errMsg = parsed?.errors?.[0]?.message || "";
     if (errMsg.includes("was not found") || errMsg.includes("missing_required_variable_value")) {
@@ -981,11 +1028,11 @@ async function queryPolarisProfileGraphql(
     });
 
     if (!res.ok) return { user: null };
-    const text = await res.text();
-    const parsed = JSON.parse(text) as {
+    const parsed = parseAuthenticatedGraphqlJson<{
       data?: { user?: InstagramRawItem["user"] & { biography?: string } };
       errors?: Array<{ message?: string }>;
-    };
+    }>(await res.text());
+    if (!parsed) return { user: null };
 
     const errMsg = parsed?.errors?.[0]?.message || "";
     if (errMsg.includes("was not found") || errMsg.includes("missing_required_variable_value")) {
