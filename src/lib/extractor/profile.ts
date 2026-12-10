@@ -1,5 +1,5 @@
 import { ExtractedMediaData, MediaItem } from "../types/api";
-import { fetchUserInfoAnonymous } from "./directApi";
+import { fetchUserInfo, fetchUserInfoAnonymous } from "./directApi";
 
 function cleanCdnUrl(rawUrl: string): string {
   let cleaned = rawUrl;
@@ -42,7 +42,7 @@ function detectDimensionsFromUrl(url: string, fallbackHd: boolean): { width: num
   }
   return fallbackHd
     ? { width: 1080, height: 1080, isHd: true }
-    : { width: 1080, height: 1080, isHd: true };
+    : { width: 150, height: 150, isHd: false };
 }
 
 function extractBestAvatarFromUser(
@@ -198,16 +198,20 @@ async function buildProfileResult(params: {
 }
 
 /**
- * Extracts a public profile photo from Instagram's logged-out profile page.
- * No account session is used.
+ * Profile photo for a public account. Uses the server session when it returns
+ * the original file, then the public 150×150 photo.
  */
 export async function extractProfileData(
   username: string,
   sourceUrl: string
 ): Promise<ExtractedMediaData | null> {
   const cleanUser = username.replace(/^[@"“”]+/, "").replace(/["“”]+$/, "").trim();
+  const sessionUser = await fetchUserInfo(cleanUser);
   const anonResult = await fetchUserInfoAnonymous(cleanUser);
-  const candidates = [anonResult];
+  const candidates = [
+    sessionUser?.is_private === true ? null : sessionUser,
+    anonResult,
+  ];
 
   let chosenUser: (UserInfoCandidate & { biography?: string }) | null = null;
   let chosenBest: { url: string; isHd: boolean; width: number; height: number } | null = null;

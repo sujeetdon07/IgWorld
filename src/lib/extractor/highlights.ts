@@ -40,9 +40,9 @@ export async function getHighlight(
 
   // All strategies exhausted
   return createInstagramError(
-    "AUTHENTICATION_REQUIRED",
-    "This Highlight is not available without an Instagram login right now.",
-    "IgWorld downloads public Highlights only from Instagram's logged-out pages, so your account session is never sent. Private highlights stay unavailable.",
+    "CONTENT_UNAVAILABLE",
+    "This public Highlight could not be loaded right now.",
+    "Paste the highlight link, such as instagram.com/stories/highlights/123456789/. Private accounts stay unavailable.",
     "highlights"
   );
 }

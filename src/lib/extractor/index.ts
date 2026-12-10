@@ -66,7 +66,7 @@ export async function extractInstagramMedia(
     };
   }
 
-  const cacheKey = parsed.storyId || parsed.highlightId || parsed.shortcode || parsed.username || safeUrl;
+  const cacheKey = `${parsed.type}:${parsed.storyId || parsed.highlightId || parsed.shortcode || parsed.username || safeUrl}`;
 
   const cachedData = mediaCache.get(cacheKey);
   if (cachedData) {
@@ -90,6 +90,14 @@ export async function extractInstagramMedia(
         mediaCache.set(cacheKey, profileData);
         return { success: true, data: profileData };
       }
+      return {
+        success: false,
+        error: {
+          code: "CONTENT_UNAVAILABLE",
+          message: `The public profile photo for @${parsed.username} could not be loaded.`,
+          suggestion: "Check the username spelling and try the Profile DP tab again.",
+        },
+      };
     }
 
     // 5b. Dedicated Story Extraction Flow

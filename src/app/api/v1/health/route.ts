@@ -19,7 +19,7 @@ export async function GET(request: NextRequest) {
       version: "1.0.0",
       service: "IgWorld Media Downloader API",
       timestamp: new Date().toISOString(),
-      sessionConfigured: false,
+      sessionConfigured: Boolean(process.env.INSTAGRAM_SESSION_ID?.trim()),
       proxyConfigured: Boolean(
         process.env.HTTP_PROXY || process.env.HTTPS_PROXY
       ),

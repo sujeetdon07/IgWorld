@@ -1,21 +1,22 @@
 # IgWorld — Project Memory & Technical Architecture Guide
 
-This document serves as the single source of truth for the **IgWorld** (`igworld`) repository. It outlines the system architecture, extraction engine, security protocols, API contracts, component tree, and operational workflows for developers and AI agents working on this codebase.
+This document serves as the single source of truth for the **IgWorld** (`igworld`) repository. It outlines the current system architecture, extraction engine, security protocols, API contracts, component tree, SEO/GEO setup, and operational workflows for developers and AI agents working on this codebase.
 
 ---
 
 ## 1. Project Overview
 
 - **Project Name**: IgWorld (`igworld`)
-- **Type**: Production-ready Instagram Media Downloader Web Application & REST API
-- **Primary Objective**: Provide ultra-fast, high-definition, client-friendly media extraction and direct streaming downloads for public Instagram content without requiring user login or credentials.
+- **Type**: Instagram Media Downloader Web Application & REST API (plus VidoVista - Video Player App companion integration)
+- **Primary Objective**: Fast, high-definition media extraction and streaming downloads for public Instagram Reels, Videos, Photos, Carousels, Stories, Highlights, IGTV, Profile Pictures, and `/share/` links without requiring user login.
 - **Core Technology Stack**:
-  - **Framework**: [Next.js 16.3.5](https://nextjs.org/) (App Router, React Server Components + Client Islands)
+  - **Framework**: [Next.js 16.3.5](https://nextjs.org/) (App Router, Turbopack, React Server Components + Client Islands)
   - **Core Library**: [React 19.2.8](https://react.dev/)
   - **Language**: [TypeScript 5](https://www.typescriptlang.org/) (Strict Mode)
-  - **Styling**: [Tailwind CSS v4](https://tailwindcss.com/) with custom CSS custom properties (light/dark mode)
+  - **HTTP / TLS Client**: [`impit`](https://github.com/apify/impit) (`^0.14.9`) Chrome-TLS browser emulation (`src/lib/extractor/browserClient.ts`)
+  - **Styling**: [Tailwind CSS v4](https://tailwindcss.com/) with CSS custom properties (light/dark mode)
   - **Icons**: [Lucide React](https://lucide.dev/) (`^1.45.0`)
-  - **Runtime**: Node.js (required on server routes due to native `dns` module, `Buffer`, and stream handling)
+  - **Runtime**: Node.js on API routes (`dns` lookup, `Buffer`, and binary stream forwarding)
 
 ---
 
@@ -23,281 +24,234 @@ This document serves as the single source of truth for the **IgWorld** (`igworld
 
 ```text
 igworld/
-├── .env.example                     # Environment template with production & local defaults
-├── .env.local                       # Local environment overrides (git-ignored)
-├── AGENTS.md                        # Next.js 16 agent guidelines and rules
-├── CLAUDE.md                        # Cross-agent pointer to AGENTS.md
-├── memory.md                        # (This file) Core technical memory & architecture documentation
-├── next.config.ts                   # Next.js config (allowed image remote patterns)
-├── package.json                     # Scripts & dependencies
-├── postcss.config.mjs               # PostCSS configuration for Tailwind v4
-├── tsconfig.json                    # TypeScript configuration with `@/*` path alias
-├── public/                          # Static assets, PWA manifest, and icons
+├── .env.example                                  # Environment template with production & local defaults
+├── .env.local                                    # Local environment overrides (git-ignored)
+├── AGENTS.md                                     # Next.js 16 agent guidelines and rules
+├── CLAUDE.md                                     # Cross-agent pointer to AGENTS.md
+├── memory.md                                     # (This file) Technical memory & architecture reference
+├── next.config.ts                                # Next.js config (`inlineCss`, image remote patterns, headers)
+├── package.json                                  # Scripts & dependencies
+├── postcss.config.mjs                            # PostCSS configuration for Tailwind v4
+├── README.md                                     # Project overview, setup, and API guide
+├── tsconfig.json                                 # TypeScript configuration with `@/*` path alias
+├── public/                                       # Static assets, PWA manifest, promotional banner, ads.txt
+│   ├── ads.txt
 │   ├── favicon.ico
+│   ├── logo.png / logo.webp / logo-original.png
 │   ├── manifest.json
-│   └── icons/
+│   ├── vidovista-promo.svg
+│   └── icons/ (icon.svg, icon-192.png, icon-512.png)
 └── src/
-    ├── app/                         # Next.js App Router
-    │   ├── layout.tsx               # Root layout (Navbar, Footer, SEO Schema, Theme)
-    │   ├── page.tsx                 # Universal Instagram downloader home page
-    │   ├── globals.css              # Global styles, Tailwind v4 imports, CSS variables
-    │   ├── robots.ts                # Dynamic robots.txt generation
-    │   ├── sitemap.ts               # Dynamic XML sitemap generator
-    │   ├── contact/page.tsx         # Contact & support page
-    │   ├── copyright/page.tsx       # Copyright information
-    │   ├── dmca/page.tsx            # DMCA takedown notice & procedure
-    │   ├── privacy-policy/page.tsx  # Privacy policy
-    │   ├── terms-of-service/page.tsx# Terms of service
+    ├── app/                                      # Next.js App Router
+    │   ├── layout.tsx                            # Root layout (Navbar, Footer, Schema, VidoVista promo, Theme)
+    │   ├── page.tsx                              # Universal Instagram downloader home page
+    │   ├── globals.css                           # Tailwind v4 styles, theme variables, button gradients
+    │   ├── llms.txt/route.ts                     # GEO AI summary index (/llms.txt)
+    │   ├── robots.ts                             # Dynamic robots.txt generation
+    │   ├── sitemap.ts                            # Dynamic XML sitemap generator
+    │   ├── contact/page.tsx                      # Contact & support page
+    │   ├── copyright/page.tsx                    # Copyright information
+    │   ├── dmca/page.tsx                         # DMCA takedown notice & procedure
+    │   ├── privacy-policy/page.tsx               # Privacy policy
+    │   ├── terms-of-service/page.tsx             # Terms of service
+    │   ├── how-to-download-instagram/page.tsx
+    │   ├── instagram-downloader-without-login/page.tsx
+    │   ├── save-instagram-reels-to-android-gallery/page.tsx
+    │   ├── save-instagram-reels-to-iphone-camera-roll/page.tsx
     │   ├── instagram-carousel-downloader/page.tsx
     │   ├── instagram-highlights-downloader/page.tsx
     │   ├── instagram-igtv-downloader/page.tsx
     │   ├── instagram-post-downloader/page.tsx
     │   ├── instagram-profile-picture-downloader/page.tsx
     │   ├── instagram-reels-downloader/page.tsx
+    │   ├── instagram-share-link-downloader/page.tsx
     │   ├── instagram-story-downloader/page.tsx
     │   ├── instagram-video-downloader/page.tsx
     │   └── api/
     │       └── v1/
-    │           ├── download/route.ts # Primary POST endpoint for media resolution
-    │           ├── stream/route.ts   # Media streaming proxy with byte-range support
-    │           └── health/route.ts   # API health check endpoint
+    │           ├── download/route.ts             # POST endpoint for media resolution
+    │           ├── stream/route.ts               # Streaming proxy with Range/attachment support
+    │           └── health/route.ts               # API health & session status check endpoint
     ├── components/
     │   ├── downloader/
-    │   │   ├── DownloaderForm.tsx    # Input field, paste button, URL parser, submit trigger
-    │   │   ├── ResultCard.tsx        # Media preview, quality badge, caption, download buttons
-    │   │   ├── CarouselSlider.tsx    # Multi-item carousel viewer for album posts
-    │   │   └── ToolTabs.tsx          # Navigation tabs across the 8 Instagram tool types
+    │   │   ├── DownloaderForm.tsx                # Input parser (URLs, /share/, dotted @handles), submit form
+    │   │   ├── ResultCard.tsx                    # Media preview, aspect/circle view, direct Save/Open links
+    │   │   ├── CarouselSlider.tsx                # Multi-item carousel viewer for albums
+    │   │   └── ToolTabs.tsx                      # Navigation tabs across tool types
     │   ├── layout/
-    │   │   ├── Navbar.tsx            # Navigation header with tool dropdown and mobile drawer
-    │   │   ├── Footer.tsx            # SEO links, legal disclaimer, copyright, tool links
-    │   │   └── ThemeToggle.tsx       # Dark/light mode switcher with local storage persistence
+    │   │   ├── Navbar.tsx                        # Header navigation with tool dropdown & mobile drawer
+    │   │   ├── Footer.tsx                        # SEO/guide links, VidoVista promo, legal links
+    │   │   ├── ThemeToggle.tsx                   # Light/dark theme switcher
+    │   │   ├── VidoVistaPromoBar.tsx             # Header announcement bar for VidoVista app
+    │   │   └── VidoVistaPromoModal.tsx           # Per-visit promotional popup with dismiss (`×`) action
     │   ├── monetization/
-    │   │   └── AdSlot.tsx            # Non-intrusive responsive banner ad placement component
+    │   │   └── AdSlot.tsx                        # Non-intrusive responsive ad unit wrapper
     │   ├── seo/
-    │   │   ├── Breadcrumbs.tsx       # Semantic breadcrumb trail navigation
-    │   │   ├── FaqAccordion.tsx      # Accessible expandable FAQ section
-    │   │   └── StructuredData.tsx    # JSON-LD Schema.org injector (SoftwareApp, WebSite, FAQ)
+    │   │   ├── Breadcrumbs.tsx                   # Semantic breadcrumb navigation
+    │   │   ├── FaqAccordion.tsx                  # Zero-JS native `<details>`/`<summary>` FAQ list
+    │   │   └── StructuredData.tsx                # JSON-LD Schema.org injector
     │   ├── tool/
-    │   │   └── ToolPageTemplate.tsx  # Generic layout template for dedicated tool routes
-    │   └── ui/
-    │       └── InstagramIcon.tsx     # Custom SVG Instagram glyph
+    │   │   └── ToolPageTemplate.tsx              # Reusable landing page template for tool routes
+    │   └── ui/                                   # Shared primitives (badge, button, card, input, skeleton, InstagramIcon)
     └── lib/
-        ├── constants.ts              # Tool definitions, feature sets, FAQs, SEO metadata
+        ├── constants.ts                          # Tool definitions, VidoVista config, FAQs, guides, SEO strings
+        ├── instagramLinks.ts                     # Share-text URL extraction, login redirect unwrapping
+        ├── seo.ts                                # Metadata builders, canonicals, structured schema helpers
         ├── cache/
-        │   └── memoryCache.ts        # In-memory TTL cache (10 min) for resolved media
+        │   └── memoryCache.ts                    # In-memory TTL cache (10 min default)
         ├── extractor/
-        │   ├── index.ts              # Master extraction orchestrator & fallback cascade
-        │   ├── directApi.ts          # Authenticated session extraction & worker account pool
-        │   ├── embed.ts              # Public embed graph & JSON parser
-        │   ├── opengraph.ts          # OpenGraph meta tag crawler simulation
-        │   ├── profile.ts            # High-resolution profile picture extraction
-        │   ├── stories.ts            # Public & session-based Instagram Stories resolver
-        │   ├── highlights.ts         # Instagram Highlights & short-token decoder
-        │   ├── errors.ts             # Normalized extraction error classes & helpers
-        │   └── htmlDecoder.ts        # HTML entity decoder for captions and titles
+        │   ├── index.ts                          # Master extraction orchestrator & in-flight dedupe
+        │   ├── browserClient.ts                  # Impit Chrome-TLS client singleton
+        │   ├── directApi.ts                      # Authenticated Web GraphQL (Post, Profile, Stories) & fallbacks
+        │   ├── publicGraphql.ts                  # Logged-out Web GraphQL post/Reel extractor
+        │   ├── embed.ts                          # Public /embed/ & /embed/captioned/ parser
+        │   ├── opengraph.ts                      # OpenGraph meta crawler fallback
+        │   ├── profile.ts                        # Profile picture extraction (1080×1080 HD + fast anon SSR)
+        │   ├── stories.ts                        # Stories tray & numeric story ID extractor
+        │   ├── highlights.ts                     # Highlights & `/s/` base64 share-token decoder
+        │   ├── shareResolve.ts                   # `/share/` and `l.instagram.com` redirect resolver
+        │   ├── errors.ts                         # Normalized extraction error builders
+        │   └── htmlDecoder.ts                    # HTML entity & OpenGraph title/description parser
         ├── security/
-        │   ├── ssrf.ts               # SSRF protection, IP normalization, DNS checks
-        │   ├── ratelimit.ts          # In-memory IP rate limiter (sliding window)
-        │   ├── cors.ts               # Configurable dynamic CORS headers
-        │   └── sanitize.ts           # Instagram URL regex parser, ID extractor, shortcodes
+        │   ├── ssrf.ts                           # SSRF protection, DNS cache (60s TTL), private-IP blocking
+        │   ├── ratelimit.ts                      # In-memory sliding-window IP rate limiter
+        │   ├── cors.ts                           # Configurable dynamic CORS headers
+        │   └── sanitize.ts                       # URL/username regex parser & tracking param cleanup
         └── types/
-            └── api.ts                # TypeScript interfaces for API requests, responses, models
+            └── api.ts                            # TypeScript interfaces for API requests, responses, media items
 ```
 
 ---
 
-## 3. Supported Tools & Content Types
+## 3. Supported Tools & Guides
 
-The system supports 8 dedicated Instagram tool types, configured in `src/lib/constants.ts`:
+Configured in `src/lib/constants.ts`:
 
 | Tool ID | Slug | Display Name | Content Type |
 | :--- | :--- | :--- | :--- |
-| `reels` | `/instagram-reels-downloader` | Reels Downloader | High-definition MP4 videos with audio |
+| `reels` | `/instagram-reels-downloader` | Reels Downloader | Full HD MP4 videos with audio |
 | `video` | `/instagram-video-downloader` | Video Downloader | Feed videos and multi-format video posts |
 | `post` | `/instagram-post-downloader` | Photo & Post Downloader | Single photo/image posts in highest resolution |
 | `carousel` | `/instagram-carousel-downloader` | Carousel Downloader | Multi-slide albums (mixed photos and videos) |
 | `story` | `/instagram-story-downloader` | Story Downloader | Active 24-hour stories from public profiles |
 | `highlights` | `/instagram-highlights-downloader` | Highlights Downloader | Saved public highlights and `/s/` short links |
-| `profile` | `/instagram-profile-picture-downloader` | Profile Picture Downloader | Full-size (1080px+) HD avatar pictures |
+| `profile` | `/instagram-profile-picture-downloader` | Profile Picture Downloader | Profile avatars (up to `1080×1080` original HD with active session) |
 | `igtv` | `/instagram-igtv-downloader` | IGTV Downloader | Long-form videos originally published to IGTV |
+| *(Dedicated route)* | `/instagram-share-link-downloader` | Share Link Downloader | Resolves `instagram.com/share/...` mobile share URLs |
+
+Guide & AI discovery routes:
+- `/how-to-download-instagram`, `/instagram-downloader-without-login`, `/save-instagram-reels-to-iphone-camera-roll`, `/save-instagram-reels-to-android-gallery`, `/llms.txt`.
 
 ---
 
 ## 4. Media Extraction Pipeline (`src/lib/extractor`)
 
-The extraction pipeline in `src/lib/extractor/index.ts` coordinates a tiered fallback strategy designed to maximize extraction success while avoiding unnecessary authenticated API calls.
+The extraction orchestrator in `src/lib/extractor/index.ts` normalizes pasted share text (`normalizePastedInstagramInput`), validates hosts/IPs (`validateSafeInstagramUrl`), resolves `/share/` redirects (`resolveInstagramShareUrl`), deduplicates concurrent identical requests (`inFlightExtractions`), and checks `mediaCache`:
 
 ```mermaid
 flowchart TD
-    A[Client Submits URL] --> B[SSRF & Domain Validation]
-    B -- Invalid/Dangerous --> B1[Return 400 SSRF_DETECTED]
-    B -- Valid --> C[Parse Instagram URL & Shortcode]
-    C -- Invalid Format --> C1[Return 400 INVALID_URL]
+    A[Client Submits Input] --> B[Normalize Share Text & SSRF Check]
+    B -- Blocked --> B1[Return 400 SSRF_DETECTED]
+    B -- Allowed --> C[Resolve /share/ Redirects & Parse URL]
+    C -- Unrecognized --> C1[Return 400 INVALID_URL]
     C -- Valid --> D{In-Memory Cache Hit?}
-    D -- Fresh Hit --> Z[Return Cached Data]
-    D -- Miss or Stale Low-Res Profile --> E{Determine Content Type}
+    D -- Hit --> Z[Return Cached Data]
+    D -- Miss --> E{Route by Media Type}
 
-    E -- Profile URL --> F[Profile Extractor]
-    E -- Story URL --> G[Stories Extractor]
-    E -- Highlights URL --> H[Highlights Extractor]
-    E -- Reel / Post / Carousel / Video --> I[Standard Fallback Chain]
+    E -- Profile --> F[Profile Extractor: Auth GraphQL + Chrome-TLS SSR]
+    E -- Story --> G[Stories Extractor: PolarisStoriesV3 GraphQL + Fallbacks]
+    E -- Highlights --> H[Highlights Extractor]
+    E -- Reel / Post / Carousel / IGTV --> I[Standard Cascade]
 
-    subgraph Fallback Chain
-        I --> J{Session Configured?}
-        J -- Yes --> K[Strategy 1: Authenticated Session API]
-        J -- No --> L[Strategy 2: Public Embed Graph]
-        K -- Failed --> L
-        L -- Failed --> M[Strategy 3: OpenGraph Crawler Simulation]
+    subgraph Standard Cascade
+        I --> J[Strategy 1: Authenticated PolarisPostRootQuery + Legacy Session API]
+        J -- Miss/Null --> K[Strategy 2: Logged-Out PolarisLoggedOutDesktopWWWPostRootContentQuery]
+        K -- Miss/Null --> L[Strategy 3: Embed & Captioned Embed Parser]
+        L -- Miss/Null --> M[Strategy 4: OpenGraph Crawler Fallback]
     end
 
     F --> R{Extracted?}
     G --> R
     H --> R
+    J --> R
+    K --> R
+    L --> R
     M --> R
-    K -- Success --> R
-    L -- Success --> R
 
     R -- Yes --> S[Cache Result in Memory]
     S --> Z
     R -- No --> T[Return 404 MEDIA_PRIVATE_OR_UNAVAILABLE]
 ```
 
-### Extraction Strategies:
-1. **Authenticated Session API (`directApi.ts`)**:
-   - Uses server-side worker session tokens configured in `INSTAGRAM_SESSION_ID` or `INSTAGRAM_SESSION_IDS`.
-   - Supports round-robin rotation across multiple worker accounts.
-   - Accepts per-request client overrides via the `X-Instagram-Session` header.
-   - Converts base64 shortcodes to 64-bit integer numeric Media IDs via `shortcodeToMediaId()`.
-   - Fetches rich metadata including carousel items, original audio tracks, view counts, and direct CDN URLs.
-2. **Public Embed Graph (`embed.ts`)**:
-   - Fetches the public embed endpoint (`https://www.instagram.com/p/{shortcode}/embed/captioned/`).
-   - Extracts embedded JSON or parses DOM structures for CDN video and image URLs without requiring session cookies.
-3. **OpenGraph HTML Scraper (`opengraph.ts`)**:
-   - Emulates social crawler user agents (Googlebot / WhatsApp) to read `og:video`, `og:image`, and `og:description` metadata.
-4. **Dedicated Sub-Extractors**:
-   - `profile.ts`: Resolves public profiles to retrieve uncropped 1080x1080 avatar pictures instead of 150x150 thumbnails.
-   - `stories.ts`: Fetches ephemeral story media for a user.
-   - `highlights.ts`: Decodes base64 `/s/` highlight tokens (`decodeHighlightShareToken`) to numeric IDs and extracts highlight reels.
+### Strategy Details (`directApi.ts`, `publicGraphql.ts`, `embed.ts`, `profile.ts`, `stories.ts`)
+1. **Shared Authenticated Web GraphQL Context (`directApi.ts`)**:
+   - Uses `INSTAGRAM_SESSION_ID` / `INSTAGRAM_SESSION_IDS` / `INSTAGRAM_COOKIE` (round-robin across comma-separated tokens, or `X-Instagram-Session` header override).
+   - Derives `ds_user_id` from URL-decoded `sessionid` prefixes and caches `{ uid, cookie, csrf, dtsg, lsd }` per token for **8 minutes** in `loggedInContextCache`.
+   - Automatically discovers updated `*_instagramRelayOperation` `doc_id`s from Instagram bootloader JS bundles when Meta rotates persisted query IDs:
+     - **Posts / Reels / Carousels (`extractWithSession`)**: `PolarisPostRootQuery` (`xdt_api__v1__media__shortcode__web_info`), selecting the highest-resolution progressive MP4 via `pickBestVideoUrl` and guarding against emitting cover images in place of missing Reel/video streams.
+     - **Profiles (`fetchUserInfo` + `profile.ts`)**: `PolarisProfilePageContentQuery` (`hd_profile_pic_url_info` uncropped `1080×1080`) run in parallel with fast Chrome-TLS SSR `fetchUserInfoAnonymous` (`xig_user_by_username`), avoiding stale-cookie redirect loops and slow sequential waterfalls.
+     - **Stories & Highlights (`fetchReelsMedia` + `stories.ts`)**: `PolarisStoriesV3ReelPageStandaloneQuery` (`xdt_api__v1__feed__reels_media.reels_media`) mapping tray arrays cleanly into `Record<string, InstagramReelTray>`, reporting `STORY_EXPIRED` when trays are empty, and skipping shortcode-only lookups for numeric `storyId`s.
+2. **Logged-Out Web GraphQL (`publicGraphql.ts`)**:
+   - Fetches anonymous homepage `lsd`/`csrftoken` cookies once every 90s and calls `PolarisLoggedOutDesktopWWWPostRootContentQuery` (current `29859733656967441` with `27130156389949648` fallback) using shared `buildExtractedMediaFromRawItem`.
+3. **Public Embed Parser (`embed.ts`)**:
+   - Queries `/reel/{shortcode}/embed/`, `/reel/{shortcode}/embed/captioned/`, and `/p/{shortcode}/embed/`.
+   - Checks JSON-LD, `video_url`, `playable_url`, `<video src="...">`, and `GraphSidecar` carousels, and skips returning a thumbnail photo whenever `isReelHint` or video markers (`"is_video":true`, `GraphVideo`, `VideoObject`) are present without a video URL.
+4. **OpenGraph Fallback (`opengraph.ts`)**:
+   - Emulates social crawler user agents as last resort. When a Reel degrades to a cover photo only (`type !== "video"`), `index.ts` skips caching that degraded result so retries stay unblocked.
 
 ---
 
 ## 5. Media Proxy & Streaming Engine (`/api/v1/stream`)
 
-Instagram CDN URLs (`*.cdninstagram.com`, `*.fbcdn.net`) are protected by cross-origin policies, referer headers, and hotlinking restrictions. The internal streaming proxy resolves this:
+Instagram CDN URLs (`*.cdninstagram.com`, `*.fbcdn.net`) enforce referer/hotlinking checks and cross-origin policies. `GET /api/v1/stream` handles previews and downloads:
 
-- **Endpoint**: `GET /api/v1/stream?url=<encoded_cdn_url>&filename=<name>&type=<mp4|jpg>&disposition=<attachment|inline>`
+- **Endpoint**: `GET /api/v1/stream?url=<encoded_cdn_url>&filename=<name>&type=<mp4|jpg>&preview=<true|false>`
 - **Features**:
-  - **SSRF Verified**: Targets must resolve to approved CDN hostnames (`ALLOWED_CDN_HOSTS`).
-  - **HTTP Byte-Range Requests**: Forwards client `Range` headers to upstream servers and returns `206 Partial Content`, enabling instant video seeking and scrubber support on mobile devices.
-  - **Size Guard**: Max limit of 300 MB (`MAX_STREAM_BYTES`) to prevent memory exhaustion attacks.
-  - **Clean Filenames**: Sanitizes user-provided filenames (`[a-zA-Z0-9._-]`) and forces proper extensions (`.mp4` or `.jpg`).
-  - **Content-Disposition**: Defaults to `attachment` for instant downloads, or `inline` for browser previews.
+  - Validates upstream URLs with `validateSafeCdnUrl`.
+  - Forwards `Range` headers and returns `206 Partial Content` for instant MP4 seeking.
+  - Enforces a `300 MB` limit (`MAX_STREAM_BYTES`).
+  - Sanitizes filenames and enforces `Content-Disposition: attachment` for downloads or `inline` when `preview=true`.
+- **UI Preview & Download Behavior (`ResultCard.tsx`)**:
+  - Renders direct CDN `<img>` tags with `referrerPolicy="no-referrer"` and **without** `crossOrigin="anonymous"` (avoiding CDN CORS preflight blocks while retaining `/api/v1/stream?preview=true` error fallback).
+  - Keeps same-origin `/api/v1/stream` download `<a>` tags without `target="_blank"` so browsers trigger clean downloads instead of popup-blocked or blank tabs.
 
 ---
 
 ## 6. Security Architecture (`src/lib/security`)
 
-### 1. SSRF Mitigation (`src/lib/security/ssrf.ts`)
-- **Host Whitelisting**: Restricts outgoing requests to authorized domains:
-  - Instagram hosts: `instagram.com`, `www.instagram.com`, `m.instagram.com`, `instagr.am`, `scontent.cdninstagram.com`.
-  - CDN hosts: `*.cdninstagram.com`, `*.fbcdn.net`, `*.instagram.com`, `images.unsplash.com`, `commondatastorage.googleapis.com`.
-- **IP Address Validation**:
-  - Resolves target hostnames using native Node.js DNS (`dns.promises.lookup`).
-  - Rejects private IP subnets (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`).
-  - Rejects loopback addresses (`127.0.0.0/8`, `::1`).
-  - Rejects link-local and cloud metadata addresses (`169.254.169.254`).
-  - Normalizes IPv4-mapped IPv6 addresses (`::ffff:x.x.x.x`).
-  - Evaluates alternate IP notations (pure integer, octal, hexadecimal).
-- **Safe Fetch**: Follows redirects manually up to 3 hops, re-validating the target host at every step (`safeFetchWithRedirects`).
-
-### 2. Rate Limiting (`src/lib/security/ratelimit.ts`)
-- Sliding window in-memory rate limiter keyed by client IP (retrieved via `x-forwarded-for`).
-- Default: 30 requests per 60,000 ms (configurable via `RATE_LIMIT_MAX_REQUESTS` and `RATE_LIMIT_WINDOW_MS`).
-- Returns HTTP `429 Too Many Requests` with `Retry-After` and `X-RateLimit-Remaining: 0`.
-
-### 3. URL Sanitization (`src/lib/security/sanitize.ts`)
-- Strict regex matching for Instagram links:
-  - Reels: `/reel/[A-Za-z0-9_-]+/`
-  - Posts / Carousels: `/p/[A-Za-z0-9_-]+/`
-  - IGTV: `/tv/[A-Za-z0-9_-]+/`
-  - Stories: `/stories/[username]/[id]/`
-  - Highlights: `/stories/highlights/[id]/` or `/s/[base64_token]`
-  - Profiles: `/[username]/` or `@username`
-- Strips URL tracking query parameters (`igsh`, `utm_source`, `utm_medium`).
-
-### 4. CORS Policy (`src/lib/security/cors.ts`)
-- Evaluates `Origin` header against `ALLOWED_ORIGINS` environment variable.
-- Defaults to allowing same-origin and common mobile origins (`capacitor://localhost`, `ionic://localhost`).
+- **SSRF Protection (`ssrf.ts`)**:
+  - Allowlists Instagram hosts (`instagram.com`, `www.instagram.com`, `m.instagram.com`, `instagr.am`, `scontent.cdninstagram.com`) and CDN suffixes (`.cdninstagram.com`, `.fbcdn.net`, `.instagram.com`, etc.).
+  - Supports bare and `@` handles including dotted usernames (e.g. `@virat.kohli`, `virat.kohli`) plus protocol-less `m.instagram.com/` and `instagr.am/` URLs while rejecting plain domain TLDs, IPs, loopback, private subnets, link-local metadata (`169.254.169.254`), and integer/hex/IPv4-mapped IPv6 forms, with a 60s DNS lookup cache.
+- **Rate Limiting (`ratelimit.ts`)**:
+  - Sliding-window in-memory limiter (default `30` requests per `60,000 ms`, returning `429` with `Retry-After`).
+- **URL Sanitization (`sanitize.ts`) & `instagramLinks.ts`**:
+  - Extracts Instagram URLs from pasted mobile share text, unwraps `l.instagram.com/?u=...`, handles `/share/` tokens, `/@username/`, profile tabs (`/reels/`, `/tagged/`, `/saved/`, `/channel/`), `/stories/username/id/`, `/stories/highlights/id/`, `/s/token`, `/reel/`, `/p/`, and `/tv/`.
+- **CORS (`cors.ts`)**:
+  - Evaluates `Origin` against `ALLOWED_ORIGINS` (including `capacitor://localhost` and `ionic://localhost`).
 
 ---
 
 ## 7. API Specification
 
 ### `POST /api/v1/download`
-Extracts and resolves media details from an Instagram URL.
+Extracts media metadata and streamable URLs from an Instagram URL or username.
 
 - **Headers**:
   - `Content-Type: application/json`
-  - `X-Instagram-Session: <token>` *(Optional client override)*
+  - `X-Instagram-Session: <token>` *(Optional per-request session override)*
 - **Request Body**:
   ```json
   {
-    "url": "https://www.instagram.com/reel/C3...",
-    "tool": "reels"
+    "url": "https://www.instagram.com/reel/DZZ8lRptve1/",
+    "type": "reels"
   }
   ```
-- **Success Response (HTTP 200)**:
-  ```json
-  {
-    "success": true,
-    "timestamp": 1773794200,
-    "data": {
-      "id": "1234567890",
-      "shortcode": "C3...",
-      "type": "video",
-      "isReel": true,
-      "caption": "Post caption here",
-      "author": {
-        "username": "creator",
-        "fullName": "Creator Name",
-        "avatarUrl": "https://...",
-        "isVerified": true
-      },
-      "metrics": {
-        "likes": 12500,
-        "comments": 340,
-        "views": 98000
-      },
-      "media": [
-        {
-          "id": "1234567890_1",
-          "type": "video",
-          "thumbnailUrl": "/api/v1/stream?url=...",
-          "downloadUrl": "/api/v1/stream?url=...",
-          "directUrl": "https://scontent.cdninstagram.com/...",
-          "width": 1080,
-          "height": 1920,
-          "quality": "1080p HD",
-          "extension": "mp4",
-          "hasAudioTrack": true
-        }
-      ],
-      "sourceUrl": "https://www.instagram.com/reel/C3...",
-      "timestamp": 1773794000
-    }
-  }
-  ```
-- **Error Response (HTTP 400 / 401 / 403 / 404 / 429 / 500)**:
-  ```json
-  {
-    "success": false,
-    "error": {
-      "code": "MEDIA_PRIVATE_OR_UNAVAILABLE",
-      "message": "The requested Instagram media could not be retrieved.",
-      "suggestion": "Verify that the post or account is 100% public."
-    }
-  }
-  ```
+  *(Also accepts `"tool"` as an alias for `"type"`, plus optional `"username"`.)*
+- **Success Response (HTTP `200`)**: Returns `{ success: true, timestamp, data: ExtractedMediaData }`.
+- **Error Response (HTTP `400` / `401` / `403` / `404` / `429` / `500`)**: Returns `{ success: false, error: { code, message, suggestion } }`.
+
+### `GET /api/v1/health`
+Returns service health, version, `sessionConfigured` boolean, `proxyConfigured` boolean, supported endpoints, and `uptimeSeconds`.
 
 ---
 
@@ -305,49 +259,51 @@ Extracts and resolves media details from an Instagram URL.
 
 | Variable | Required | Default | Description |
 | :--- | :--- | :--- | :--- |
-| `NEXT_PUBLIC_BASE_URL` | Yes | `https://igworld.app` | Canonical domain used in SEO, sitemaps, and Open Graph |
+| `NEXT_PUBLIC_SITE_URL` | Yes | `https://igworld-chi.vercel.app` | Primary public domain used in metadata & SEO |
+| `NEXT_PUBLIC_BASE_URL` | Yes | `https://igworld-chi.vercel.app` | Canonical domain fallback for SEO, sitemap, Open Graph |
 | `PORT` | No | `3000` | Port for local server |
-| `NODE_ENV` | No | `development` | Runtime environment (`development`, `production`, `test`) |
-| `ALLOWED_ORIGINS` | No | See `.env.example` | Comma-separated list of CORS origins |
-| `RATE_LIMIT_MAX_REQUESTS` | No | `30` | Max requests per rate limit window |
-| `RATE_LIMIT_WINDOW_MS` | No | `60000` | Rate limit window in milliseconds (1 minute) |
-| `INSTAGRAM_SESSION_ID` | No | `""` | Single worker session token for private/story extraction |
-| `INSTAGRAM_SESSION_IDS` | No | `""` | Comma-separated list of worker tokens for round-robin rotation |
-| `REDIS_URL` | No | `""` | Optional Redis connection for cluster rate limiting |
-| `HTTP_PROXY` / `HTTPS_PROXY` | No | `""` | Optional upstream residential proxy |
-| `NEXT_PUBLIC_GOOGLE_ADSENSE_ID` | No | `""` | Google AdSense publisher ID (`ca-pub-XXXXXXXXXXXX`) |
-| `NEXT_PUBLIC_ADSENSE_SLOT_LEADERBOARD` | No | `""` | Optional specific ad unit slot ID for 728x90 leaderboard |
-| `NEXT_PUBLIC_ADSENSE_SLOT_RECTANGLE` | No | `""` | Optional specific ad unit slot ID for 300x250 rectangle |
-| `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` | No | `""` | Google Search Console / AdSense meta verification token |
+| `NODE_ENV` | No | `production` | Runtime environment |
+| `ALLOWED_ORIGINS` | No | See `.env.example` | Comma-separated CORS allowlist |
+| `RATE_LIMIT_MAX_REQUESTS` | No | `30` | Max requests per rate-limit window |
+| `RATE_LIMIT_WINDOW_MS` | No | `60000` | Rate-limit window in milliseconds |
+| `INSTAGRAM_SESSION_ID` | No | `""` | Server-side session token enabling `1080×1080` profiles, Stories, and gated Reels |
+| `INSTAGRAM_SESSION_IDS` | No | `""` | Comma-separated worker tokens rotated round-robin |
+| `INSTAGRAM_COOKIE` | No | `""` | Alternate env var accepted for session tokens |
+| `REDIS_URL` | No | `""` | Optional Redis connection URL |
+| `HTTP_PROXY` / `HTTPS_PROXY` | No | `""` | Optional upstream proxy URL |
+| `NEXT_PUBLIC_GOOGLE_ADSENSE_ID` | No | `""` | Optional Google AdSense publisher ID |
+| `NEXT_PUBLIC_ADSENSE_SLOT_LEADERBOARD` | No | `""` | Optional leaderboard ad slot ID |
+| `NEXT_PUBLIC_ADSENSE_SLOT_RECTANGLE` | No | `""` | Optional rectangle ad slot ID |
+| `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` | No | `""` | Google Search Console verification token |
 
 ---
 
 ## 9. Development & Verification Workflows
 
-### Standard Commands
 ```bash
-# Start local development server (http://localhost:3000)
+# Development server (http://localhost:3000)
 npm run dev
 
-# Run TypeScript compilation check without emitting files
-npm test # (runs tsc --noEmit)
+# TypeScript typecheck
+npm test        # runs tsc --noEmit
 
-# Run ESLint validation
+# ESLint check
 npm run lint
 
-# Build production bundle
+# Production build & server
 npm run build
-
-# Start production server
-npm start
+npm run start
 ```
+
+> **Windows Sandbox Note**: On Windows, `npm run build` (`next build` with Turbopack) and long-running `npm run start` server processes may need to run outside sandboxed restrictions due to symlink/junction and worker permissions.
 
 ---
 
 ## 10. Key Development Rules & Gotchas
 
-1. **Next.js 16 Breaking Changes**: Refer to `AGENTS.md`. Always test route parameters, layouts, and async APIs against Next.js 16 conventions.
-2. **Node.js Runtime on APIs**: All routes under `src/app/api/v1/` must declare `export const runtime = "nodejs"` because they rely on Node's native `dns` module for SSRF prevention, `Buffer`, and stream handling.
-3. **No Leaking Secrets**: Never expose `INSTAGRAM_SESSION_ID`, cookies, or upstream proxy credentials in client components or client bundles. Keep all session handling strictly within server modules (`src/lib/extractor/*`).
-4. **Never Direct-Link Instagram CDNs in Download Anchors**: Always route download buttons through `/api/v1/stream?url=...` to ensure proper `Content-Disposition`, bypass cross-origin restrictions, and deliver reliable file downloads across iOS and Android.
-5. **Cache Invalidation**: The in-memory cache automatically busts stale profile picture entries if the cached width is `< 1000px`, ensuring high-resolution avatars are fetched when available.
+1. **Next.js 16 Conventions**: Follow `AGENTS.md` and `node_modules/next/dist/docs/` for Next.js 16 APIs.
+2. **Node.js Runtime on APIs**: Routes under `src/app/api/v1/` declare `export const runtime = "nodejs"` for native `dns`, `Buffer`, and stream forwarding.
+3. **Never Leak Secrets**: Keep `INSTAGRAM_SESSION_ID` and cookie tokens strictly inside server modules (`src/lib/extractor/*`); never log or send them to client components.
+4. **Route Downloads Through `/api/v1/stream`**: Direct CDN links in `<a download>` fail cross-origin across browsers and lack `Content-Disposition: attachment`. Always omit `target="_blank"` on same-origin stream `download` anchors, and omit `crossOrigin="anonymous"` on direct CDN preview `<img>` elements.
+5. **Respect Caching Rules**: `mediaCache` caches resolved Profiles (both `1080×1080` HD and anonymous `150×150` fallbacks), Reels, Posts, Carousels, and Stories cleanly while skipping `mediaCache` only for `sessionOverride` requests and degraded cover-photo-only Reel fallbacks (`extractFromOpenGraph`).
+6. **VidoVista Branding Consistency**: The companion app name is strictly **VidoVista - Video Player App** (`VIDOVISTA_APP` in `src/lib/constants.ts`), and `VidoVistaPromoModal` displays per visit with a dismiss (`×`) button.

@@ -2,7 +2,9 @@ import { ExtractedMediaData, MediaItem } from "../types/api";
 import { ParsedInstagramUrl } from "../security/sanitize";
 import { createInstagramError, InstagramExtractionError } from "./errors";
 import {
+  fetchUserInfo,
   fetchUserInfoAnonymous,
+  fetchReelsMedia,
   fetchReelsMediaAnonymous,
   fetchUserStoryFeedAnonymous,
   fetchStoriesFromAggregator,
@@ -43,6 +45,9 @@ export async function getStory(
     );
   }
 
+  const sessionResult = await trySessionExtraction(parsed, safeUrl, username);
+  if (sessionResult) return sessionResult;
+
   const anonymousResult = await tryAnonymousExtraction(parsed, safeUrl, username);
   if (anonymousResult) return anonymousResult;
 
@@ -52,11 +57,41 @@ export async function getStory(
 
   // All strategies exhausted — provide helpful guidance
   return createInstagramError(
-    "AUTHENTICATION_REQUIRED",
-    "This public Story is not available without an Instagram login right now.",
-    "Instagram only includes active Story files for logged-in viewers. IgWorld does not use your account, because sending a personal sessionid can get that account restricted. Profile photos, posts, and Reels from public accounts still download.",
+    "CONTENT_UNAVAILABLE",
+    "Instagram is not sending this account's current Story file on the public page.",
+    "The Profile DP tab still saves the public profile photo. A current Story disappears 24 hours after it is posted. Saved Highlights stay on the Highlights tab.",
     "story"
   );
+}
+
+async function trySessionExtraction(
+  parsed: ParsedInstagramUrl,
+  safeUrl: string,
+  username: string
+): Promise<StoryExtractionResult | null> {
+  try {
+    const userInfo = await fetchUserInfo(username);
+    if (!userInfo) return null;
+
+    if (userInfo.is_private === true) {
+      return createInstagramError(
+        "CONTENT_PRIVATE",
+        `@${username} is a private account.`,
+        "Stories from private accounts cannot be retrieved without authorized permission.",
+        "story"
+      );
+    }
+
+    const userId = userInfo.id || userInfo.pk;
+    if (!userId) return null;
+
+    const reels = await fetchReelsMedia([userId.toString()]);
+    if (!reels) return null;
+
+    return processReelsResponse(reels, userId.toString(), parsed, safeUrl, username, userInfo);
+  } catch {
+    return null;
+  }
 }
 
 // ─── Logged-out story extraction ─────────────────────────────────────────────
@@ -71,7 +106,7 @@ async function tryAnonymousExtraction(
     const userInfo = await fetchUserInfoAnonymous(username);
     if (!userInfo) return null;
 
-    if (userInfo.is_private) {
+    if (userInfo.is_private === true) {
       return createInstagramError(
         "CONTENT_PRIVATE",
         `@${username} is a private account.`,

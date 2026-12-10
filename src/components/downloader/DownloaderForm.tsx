@@ -283,9 +283,11 @@ export function DownloaderForm({
         let friendlyMessage = "We couldn't retrieve this Instagram media.";
         let friendlySuggestion: string | undefined = "Please check that the link is correct and try again.";
 
-        if (errCode === "CONTENT_PRIVATE" || errCode === "AUTHENTICATION_REQUIRED") {
-          friendlyMessage = "This content belongs to a private account or requires login.";
-          friendlySuggestion = "IgWorld only processes 100% public Instagram posts without bypassing account privacy.";
+        if (errCode === "CONTENT_PRIVATE") {
+          friendlyMessage = resJson.error?.message || "This account is private.";
+          friendlySuggestion =
+            resJson.error?.suggestion ||
+            "Only a profile that Instagram marks as public can be downloaded.";
         } else if (errCode === "STORY_EXPIRED") {
           friendlyMessage = "This story has expired or is no longer available.";
           friendlySuggestion = "Instagram Stories are automatically removed 24 hours after publishing.";

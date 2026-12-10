@@ -24,14 +24,28 @@ export function shortcodeToMediaId(shortcode: string): string {
 }
 
 /**
- * Account session cookies are not used. Instagram restricts accounts that
- * automate story and profile lookups with a personal sessionid.
+ * One server-side sessionid from INSTAGRAM_SESSION_ID. Visitors never send
+ * this cookie. It is used for public stories and the original profile photo.
  */
 export function getInstagramSessionHeaders(
-  _sessionOverride?: string | null
+  sessionOverride?: string | null
 ): Record<string, string> | null {
-  void _sessionOverride;
-  return null;
+  const raw = (sessionOverride || process.env.INSTAGRAM_SESSION_ID || "").trim();
+  const token = raw.replace(/^sessionid=/i, "").split(";")[0].trim().replace(/^["']|["']$/g, "");
+  if (token.length < 20) return null;
+
+  const uid = extractUidFromSession(token);
+  const cookie = uid ? `sessionid=${token}; ds_user_id=${uid}` : `sessionid=${token}`;
+  return {
+    "User-Agent":
+      "Instagram 317.0.0.34.109 Android (31/12; 440dpi; 1080x2400; Google/google; Pixel 6; oriole; oriole; en_US; 562425038)",
+    Accept: "*/*",
+    "Accept-Language": "en-US",
+    "X-IG-App-ID": "567067343352427",
+    "X-IG-Capabilities": "3brTvx0=",
+    "X-IG-Connection-Type": "WIFI",
+    Cookie: cookie,
+  };
 }
 
 async function fetchJsonWithTimeout<T = Record<string, unknown>>(
@@ -164,10 +178,15 @@ export function parseInstagramApiItem(
     item.product_type === "clips" ||
     item.is_video === true ||
     Boolean(videoUrl);
-  const imageUrl =
-    item.image_versions2?.candidates?.[0]?.url ||
-    item.image_versions2?.items?.[0]?.url ||
-    item.display_uri;
+  const imageCandidates = [
+    ...(item.image_versions2?.candidates || []),
+    ...(item.image_versions2?.items || []),
+  ];
+  let bestImage = imageCandidates[0];
+  for (const candidate of imageCandidates) {
+    if ((candidate?.width || 0) > (bestImage?.width || 0)) bestImage = candidate;
+  }
+  const imageUrl = bestImage?.url || item.display_uri;
 
   // Never emit a cover photo in place of a video/Reel when the MP4 URL is absent
   if (isVideo && !videoUrl) return null;
@@ -201,7 +220,13 @@ export function parseInstagramApiItem(
     downloadUrl: `/api/v1/stream?url=${encodeURIComponent(primaryUrl)}&type=${ext}&filename=${encodeURIComponent(filename)}`,
     directUrl: primaryUrl,
     extension: ext,
-    quality: isVideo ? "1080p Full HD" : "Original High Resolution",
+    quality: isVideo
+      ? "1080p Full HD"
+      : bestImage?.width
+        ? `Original (${bestImage.width}×${bestImage.height || bestImage.width})`
+        : "Original High Resolution",
+    width: bestImage?.width,
+    height: bestImage?.height,
     duration: item.video_duration,
     imageUrl: hasImage ? imageUrl : undefined,
     imageDownloadUrl: imageDownloadUrl,
@@ -373,6 +398,22 @@ function decodeEscapedUrl(raw: string): string {
   }
 }
 
+function readHighlightIds(user: Record<string, unknown> | null): string[] {
+  const connection = user?.lox_highlights_connection as
+    | { edges?: Array<{ node?: { id?: string | number } }> }
+    | undefined;
+  const edges = connection?.edges;
+  if (!Array.isArray(edges)) return [];
+  const ids: string[] = [];
+  for (const edge of edges) {
+    const id = edge?.node?.id;
+    if (id === undefined || id === null || String(id).length === 0) continue;
+    ids.push(String(id).replace(/^highlight:/i, ""));
+    if (ids.length >= 3) break;
+  }
+  return ids;
+}
+
 function extractJsonObjectAfterKey(html: string, keyPattern: string): Record<string, unknown> | null {
   const idx = html.indexOf(keyPattern);
   if (idx === -1) return null;
@@ -383,7 +424,7 @@ function extractJsonObjectAfterKey(html: string, keyPattern: string): Record<str
   let depth = 0;
   let inString = false;
   let escaped = false;
-  const maxEnd = Math.min(html.length, start + 32000);
+  const maxEnd = Math.min(html.length, start + 200000);
 
   for (let i = start; i < maxEnd; i++) {
     const ch = html[i];
@@ -439,7 +480,7 @@ async function fetchProfileHtmlWithBrowser(username: string, timeoutMs = 5500): 
 export function parseUserFromProfileHtml(
   html: string,
   username: string
-): (InstagramRawItem["user"] & { biography?: string }) | null {
+): (InstagramRawItem["user"] & { biography?: string; highlightIds?: string[] }) | null {
   if (!html) return null;
 
   const xigUser = extractJsonObjectAfterKey(html, '"xig_user_by_username":{');
@@ -457,8 +498,9 @@ export function parseUserFromProfileHtml(
       profile_pic_url: xigPic ? decodeEscapedUrl(xigPic) : undefined,
       profile_pic_url_hd: xigPicHd ? decodeEscapedUrl(xigPicHd) : hdObj?.url ? decodeEscapedUrl(hdObj.url) : undefined,
       hd_profile_pic_url_info: hdObj?.url ? { ...hdObj, url: decodeEscapedUrl(hdObj.url) } : undefined,
-      is_private: Boolean(xigUser.is_private),
+      is_private: xigUser.is_private === true,
       is_verified: Boolean(xigUser.is_verified),
+      highlightIds: readHighlightIds(xigUser),
     };
   }
 
@@ -490,7 +532,10 @@ export function parseUserFromProfileHtml(
     html.match(/"pk"\s*:\s*"(\d+)"/) ||
     html.match(/"profilePage_(\d+)"/) ||
     html.match(/"id"\s*:\s*"(\d+)"/);
-  const isPrivateMatch = html.match(/"is_private"\s*:\s*(true|false)/);
+  const userAnchor = html.indexOf(`"username":"${username}"`);
+  const privacyWindow =
+    userAnchor === -1 ? "" : html.slice(Math.max(0, userAnchor - 500), userAnchor + 1500);
+  const isPrivateMatch = privacyWindow.match(/"is_private"\s*:\s*(true|false)/);
   const fullNameMatch = html.match(/"full_name"\s*:\s*"([^"]+)"/);
   const isVerifiedMatch = html.match(/"is_verified"\s*:\s*(true|false)/);
   const ogTitleMatch = headHtml.match(/<meta\s+property=["']og:title["']\s+content=["']([^"']+)["']/i);
@@ -1121,11 +1166,11 @@ const MOBILE_APP_HEADERS: Record<string, string> = {
  */
 export async function fetchUserInfoAnonymous(
   username: string
-): Promise<(InstagramRawItem["user"] & { biography?: string }) | null> {
+): Promise<(InstagramRawItem["user"] & { biography?: string; highlightIds?: string[] }) | null> {
   const cleanUser = username.replace(/^[@"“”]+/, "").replace(/["“”]+$/, "").trim();
 
   // Primary: Chrome-TLS SSR page (embeds xig_user_by_username & og:image in ~500ms)
-  const ssrHtml = await fetchProfileHtmlWithBrowser(cleanUser, 5500);
+  const ssrHtml = await fetchProfileHtmlWithBrowser(cleanUser, 12000);
   const ssrUser = ssrHtml ? parseUserFromProfileHtml(ssrHtml, cleanUser) : null;
   if (ssrUser && (ssrUser.hd_profile_pic_url_info?.url || ssrUser.profile_pic_url_hd || ssrUser.profile_pic_url)) {
     return ssrUser;
