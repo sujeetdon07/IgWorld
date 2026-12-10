@@ -33,67 +33,11 @@ export const metadata = buildPageMetadata({
   absoluteTitle: true,
   keywords: [
     "instagram downloader",
-    "ig downloader",
-    "insta video downloader",
-    "download instagram reels with audio",
-    "instagram reels downloader without watermark",
-    "instagram video downloader mp4",
-    "instagram story viewer and downloader",
-    "instagram carousel downloader",
-    "insta dp downloader",
-    "instagram share link downloader",
-    "save instagram reels to iphone camera roll",
-    "instagram downloader",
     "download instagram reels",
     "instagram video downloader",
-    "save instagram story",
-    "ig downloader",
-    "insta video downloader",
-    "download instagram reels with audio",
-    "instagram reels downloader without watermark",
-    "instagram video downloader mp4",
-    "instagram story viewer and downloader",
+    "instagram story downloader",
     "instagram carousel downloader",
-    "instagram photo downloader",
     "instagram profile picture downloader",
-    "insta dp downloader",
-    "instagram share link downloader",
-    "download instagram reels without watermark",
-    "save instagram reels to iphone camera roll",
-    "instagram pfp downloader",
-    "instagram profile downloader",
-    "instagram profile picture download",
-    "download instagram profile picture",
-    "instagram profile photo download",
-    "insta dp download",
-    "download profile Instagram",
-    "instagram profile photo downloader",
-    "instagram profile pic downloader",
-    "insta profile pic downloader",
-    "insta profile download",
-    "insta profile pic download",
-    "instagram story download 1080p",
-    "insta pdp",
-    "download ig pfp",
-    "instagram profile picture downloader",
-    "download ig profile",
-    "insta profile downloader",
-    "download instagram profile picture hd",
-    "ig profile picture downloader",
-    "download insta profile pic",
-    "instagram post download high resolution",
-    "instagram carousel download images",
-    "instagram profile down",
-    "ig carousel download",
-    "insta pfp download",
-    "how to download instagram profile picture",
-    "profile picture download",
-    "instagram profile dl",
-    "download instagram photo profile",
-    "download instagram profile pic",
-    "instagram download profile picture",
-    "instagram profile picture hd",
-    "insta profile picture downloader",
   ],
 });
 
@@ -112,6 +56,11 @@ const HOME_FAQS = [
     question: "How do I save an Instagram Reel to my iPhone Camera Roll?",
     answer:
       "Copy the Reel link in the Instagram app, paste it into IgWorld, and tap Download MP4 Video. On iOS Safari, open the saved file in the Files app (Downloads), tap Share, and choose Save Video to move it to your Photos Camera Roll.",
+  },
+  {
+    question: "How do I save an Instagram Reel to the Android gallery?",
+    answer:
+      "Paste the Reel link in Chrome and download the MP4. Chrome saves it in Downloads. Open the file and tap Share, then choose Photos or Gallery. On Samsung phones you can move it from My Files into DCIM so Gallery scans it.",
   },
   {
     question: "Do new instagram.com/share/ copy links work?",
@@ -600,7 +549,10 @@ export default function HomePage() {
               <span>Mobile (iPhone Safari &amp; Android Chrome)</span>
             </div>
             <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
-              On <strong>iPhone/iPad (Safari)</strong>, files save into the <strong>Files</strong> app under Downloads; open the video, tap Share, and select <strong>Save Video</strong> to move it to Photos. On <strong>Android</strong>, files save directly to your <strong>Downloads</strong> folder and Gallery.
+              On <strong>iPhone/iPad (Safari)</strong>, files save into the <strong>Files</strong> app under Downloads; open the video, tap Share, and select <strong>Save Video</strong> to move it to Photos. On <strong>Android</strong>, Chrome saves the MP4 to <strong>Downloads</strong>; share it into Photos or Gallery. The full steps are in the{" "}
+              <Link href="/save-instagram-reels-to-android-gallery" className="text-[#e1306c] font-semibold hover:underline">Android gallery guide</Link>
+              {" "}and the{" "}
+              <Link href="/save-instagram-reels-to-iphone-camera-roll" className="text-[#e1306c] font-semibold hover:underline">iPhone Camera Roll guide</Link>.
             </p>
           </div>
 

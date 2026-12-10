@@ -6,7 +6,6 @@ import { mediaCache } from "../cache/memoryCache";
 import { extractFromEmbed } from "./embed";
 import { extractFromOpenGraph } from "./opengraph";
 import { extractProfileData } from "./profile";
-import { extractWithSession } from "./directApi";
 import { extractFromPublicGraphql } from "./publicGraphql";
 import { resolveInstagramShareUrl } from "./shareResolve";
 import { getStory } from "./stories";
@@ -33,8 +32,7 @@ const inFlightExtractions = new Map<string, Promise<ExtractionResult>>();
  */
 export async function extractInstagramMedia(
   rawUrl: string,
-  preferredTool?: ToolType,
-  sessionOverride?: string | null
+  preferredTool?: ToolType
 ): Promise<ExtractionResult> {
   // 0. Pull the Instagram URL out of pasted share text and unwrap login redirects
   const normalizedUrl = normalizePastedInstagramInput(rawUrl);
@@ -70,8 +68,7 @@ export async function extractInstagramMedia(
 
   const cacheKey = parsed.storyId || parsed.highlightId || parsed.shortcode || parsed.username || safeUrl;
 
-  // 3. Check Cache (skip cache only when caller supplies an explicit sessionOverride)
-  const cachedData = !sessionOverride ? mediaCache.get(cacheKey) : null;
+  const cachedData = mediaCache.get(cacheKey);
   if (cachedData) {
     return {
       success: true,
@@ -79,7 +76,7 @@ export async function extractInstagramMedia(
     };
   }
 
-  const flightKey = !sessionOverride ? `${parsed.type}:${cacheKey}` : null;
+  const flightKey = `${parsed.type}:${cacheKey}`;
   if (flightKey) {
     const existing = inFlightExtractions.get(flightKey);
     if (existing) return existing;
@@ -88,7 +85,7 @@ export async function extractInstagramMedia(
   const runExtraction = async (): Promise<ExtractionResult> => {
     // 4. Profile Extraction
     if (parsed.type === "profile" && parsed.username) {
-      const profileData = await extractProfileData(parsed.username, safeUrl, sessionOverride);
+      const profileData = await extractProfileData(parsed.username, safeUrl);
       if (profileData) {
         mediaCache.set(cacheKey, profileData);
         return { success: true, data: profileData };
@@ -97,7 +94,7 @@ export async function extractInstagramMedia(
 
     // 5b. Dedicated Story Extraction Flow
     if (parsed.type === "story") {
-      const storyResult = await getStory(parsed, safeUrl, sessionOverride);
+      const storyResult = await getStory(parsed, safeUrl);
       if (storyResult.success && storyResult.data) {
         mediaCache.set(cacheKey, storyResult.data);
       }
@@ -106,7 +103,7 @@ export async function extractInstagramMedia(
 
     // 5c. Dedicated Highlight Extraction Flow
     if (parsed.type === "highlights") {
-      const highlightResult = await getHighlight(parsed, safeUrl, sessionOverride);
+      const highlightResult = await getHighlight(parsed, safeUrl);
       if (highlightResult.success && highlightResult.data) {
         mediaCache.set(cacheKey, highlightResult.data);
       }
@@ -121,14 +118,6 @@ export async function extractInstagramMedia(
         safeUrl.includes("/reel/") ||
         safeUrl.includes("/reels/");
 
-      // Strategy 1: Authenticated Web GraphQL / Session API (handles gated & age/music-restricted Reels)
-      const sessionData = await extractWithSession(parsed.shortcode, safeUrl, sessionOverride, isReel);
-      if (sessionData) {
-        mediaCache.set(cacheKey, sessionData);
-        return { success: true, data: sessionData };
-      }
-
-      // Strategy 2: Logged-out web GraphQL (public post/Reel API)
       const publicData = await extractFromPublicGraphql(parsed.shortcode, safeUrl, isReel);
       if (publicData) {
         mediaCache.set(cacheKey, publicData);

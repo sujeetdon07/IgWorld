@@ -2,14 +2,10 @@ import { ExtractedMediaData, MediaItem } from "../types/api";
 import { ParsedInstagramUrl } from "../security/sanitize";
 import { createInstagramError, InstagramExtractionError } from "./errors";
 import {
-  extractWithSession,
-  fetchReelsMedia,
-  fetchUserInfo,
   fetchUserInfoAnonymous,
   fetchReelsMediaAnonymous,
   fetchUserStoryFeedAnonymous,
   fetchStoriesFromAggregator,
-  getInstagramSessionHeaders,
   parseInstagramApiItem,
   InstagramRawItem,
 } from "./directApi";
@@ -19,19 +15,13 @@ export type StoryExtractionResult =
   | InstagramExtractionError;
 
 /**
- * Dedicated service for retrieving Instagram Stories.
- *
- * Extraction Priority:
- *   1. Authenticated session (server-side INSTAGRAM_SESSION_ID or client-supplied override)
- *   2. Anonymous Instagram web/mobile API endpoints (no session cookie)
- *   3. Third-party free aggregator services (storiesig, igram, snapinsta)
- *
- * Only returns AUTHENTICATION_REQUIRED if ALL three strategies fail.
+ * Retrieves a public Instagram Story without an account session.
+ * Logged-out story and highlight endpoints are tried first, then public
+ * viewer pages. A personal sessionid is never sent.
  */
 export async function getStory(
   parsed: ParsedInstagramUrl,
-  safeUrl: string,
-  sessionOverride?: string | null
+  safeUrl: string
 ): Promise<StoryExtractionResult> {
   const username = parsed.username;
   if (!username) {
@@ -53,14 +43,6 @@ export async function getStory(
     );
   }
 
-  // ─── STRATEGY 1: Authenticated Session (Preferred) ─────────────────────────
-  const sessionConfigured = Boolean(getInstagramSessionHeaders(sessionOverride));
-  if (sessionConfigured) {
-    const sessionResult = await trySessionExtraction(parsed, safeUrl, username, sessionOverride);
-    if (sessionResult) return sessionResult;
-  }
-
-  // ─── STRATEGY 2: Anonymous Instagram Web/Mobile API ────────────────────────
   const anonymousResult = await tryAnonymousExtraction(parsed, safeUrl, username);
   if (anonymousResult) return anonymousResult;
 
@@ -71,61 +53,13 @@ export async function getStory(
   // All strategies exhausted — provide helpful guidance
   return createInstagramError(
     "AUTHENTICATION_REQUIRED",
-    "Unable to retrieve this Instagram Story right now.",
-    "This story may belong to a private account, has expired (stories last 24 hours), or Instagram is temporarily blocking access. Please try again in a few moments.",
+    "This public Story is not available without an Instagram login right now.",
+    "Instagram only includes active Story files for logged-in viewers. IgWorld does not use your account, because sending a personal sessionid can get that account restricted. Profile photos, posts, and Reels from public accounts still download.",
     "story"
   );
 }
 
-// ─── Strategy 1: Authenticated Session Extraction ────────────────────────────
-
-async function trySessionExtraction(
-  parsed: ParsedInstagramUrl,
-  safeUrl: string,
-  username: string,
-  sessionOverride?: string | null
-): Promise<StoryExtractionResult | null> {
-  try {
-    // If a non-numeric shortcode storyId is provided, attempt direct media lookup first
-    if (parsed.storyId && !/^\d+$/.test(parsed.storyId)) {
-      const directData = await extractWithSession(parsed.storyId, safeUrl, sessionOverride);
-      if (directData && directData.media.length > 0) {
-        return {
-          success: true,
-          data: {
-            ...directData,
-            isReel: false,
-            caption: directData.caption || `Story by @${username}`,
-          },
-        };
-      }
-    }
-
-    // Query user info to get numeric user PK
-    const userInfo = await fetchUserInfo(username, sessionOverride);
-    if (!userInfo) return null;
-
-    if (userInfo.is_private) {
-      return createInstagramError(
-        "CONTENT_PRIVATE",
-        `@${username} is a private account.`,
-        "Stories from private accounts cannot be retrieved without authorized permission.",
-        "story"
-      );
-    }
-
-    const userId = userInfo.id || userInfo.pk;
-    if (!userId) return null;
-
-    // Query reels_media endpoint for active stories tray
-    const reels = await fetchReelsMedia([userId.toString()], sessionOverride);
-    return processReelsResponse(reels, userId.toString(), parsed, safeUrl, username, userInfo);
-  } catch {
-    return null;
-  }
-}
-
-// ─── Strategy 2: Anonymous Web/Mobile API Extraction ─────────────────────────
+// ─── Logged-out story extraction ─────────────────────────────────────────────
 
 async function tryAnonymousExtraction(
   parsed: ParsedInstagramUrl,

@@ -2,9 +2,6 @@ import { ExtractedMediaData, MediaItem } from "../types/api";
 import { getBrowserClient } from "./browserClient";
 import { decodeHtmlEntities } from "./htmlDecoder";
 
-const SESSION_USER_AGENT =
-  "Instagram 219.0.0.12.117 Android (29/10; 480dpi; 1080x2137; samsung; SM-G973F; beyond1; exynos9820; en_US; 340369965)";
-
 /**
  * Converts Instagram alphanumeric shortcode to BigInt numeric Media ID,
  * or preserves numeric Media ID if already digits.
@@ -26,58 +23,15 @@ export function shortcodeToMediaId(shortcode: string): string {
   return id.toString();
 }
 
-let sessionRotationIndex = 0;
-let cachedEnvRaw: string | undefined;
-let cachedEnvTokens: string[] = [];
-
-function parseCleanSessionTokens(rawSession: string): string[] {
-  return rawSession
-    .split(",")
-    .map((s) => s.trim().replace(/^["']|["']$/g, ""))
-    .map((s) => s.replace(/sessionid=/gi, "").split(/[;,]/)[0].trim())
-    .filter(Boolean);
-}
-
 /**
- * Returns session headers — from an explicit override first, then from the server environment pool.
- * Supports rotating across multiple worker accounts (comma-separated tokens).
+ * Account session cookies are not used. Instagram restricts accounts that
+ * automate story and profile lookups with a personal sessionid.
  */
 export function getInstagramSessionHeaders(
-  sessionOverride?: string | null
+  _sessionOverride?: string | null
 ): Record<string, string> | null {
-  let cleanToken: string | undefined;
-
-  if (sessionOverride && sessionOverride.trim()) {
-    const tokens = parseCleanSessionTokens(sessionOverride);
-    if (tokens.length === 0) return null;
-    cleanToken = tokens[sessionRotationIndex % tokens.length];
-    sessionRotationIndex = (sessionRotationIndex + 1) % tokens.length;
-  } else {
-    const rawEnv =
-      process.env.INSTAGRAM_SESSION_ID ||
-      process.env.INSTAGRAM_SESSION_IDS ||
-      process.env.INSTAGRAM_COOKIE ||
-      "";
-    if (!rawEnv.trim()) return null;
-
-    if (rawEnv !== cachedEnvRaw) {
-      cachedEnvRaw = rawEnv;
-      cachedEnvTokens = parseCleanSessionTokens(rawEnv);
-    }
-
-    if (cachedEnvTokens.length === 0) return null;
-    cleanToken = cachedEnvTokens[sessionRotationIndex % cachedEnvTokens.length];
-    sessionRotationIndex = (sessionRotationIndex + 1) % cachedEnvTokens.length;
-  }
-
-  if (!cleanToken) return null;
-
-  return {
-    "User-Agent": SESSION_USER_AGENT,
-    "X-IG-App-ID": "936619743392459",
-    Cookie: `sessionid=${cleanToken};`,
-    Accept: "*/*",
-  };
+  void _sessionOverride;
+  return null;
 }
 
 async function fetchJsonWithTimeout<T = Record<string, unknown>>(
@@ -1196,6 +1150,77 @@ export async function fetchUserInfoAnonymous(
   return null;
 }
 
+interface GuestWebSession {
+  cookie: string;
+  csrf: string;
+  lsd: string;
+  expires: number;
+}
+
+let guestWebSession: GuestWebSession | null = null;
+
+/**
+ * Logged-out Instagram cookies from the public homepage. These are not an
+ * account sessionid, so they cannot view or ban a user's account.
+ */
+async function getGuestWebSession(): Promise<GuestWebSession | null> {
+  if (guestWebSession && guestWebSession.expires > Date.now()) return guestWebSession;
+
+  try {
+    const response = await getBrowserClient().fetch("https://www.instagram.com/");
+    const html = await response.text();
+    const lsd =
+      html.match(/"LSD",\[\],\{"token":"([^"]+)"/)?.[1] ||
+      html.match(/"lsd":"([^"]+)"/)?.[1] ||
+      "";
+    const setCookie = response.headers.getSetCookie?.() || [];
+    const cookie = setCookie.map((entry) => entry.split(";")[0]).join("; ");
+    const csrf = cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/)?.[1] || "";
+    if (!csrf) return null;
+
+    guestWebSession = { cookie, csrf, lsd, expires: Date.now() + 90_000 };
+    return guestWebSession;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Public story and highlight tray. Instagram answers this for a logged-out
+ * visitor; private accounts and stories it withholds come back empty.
+ */
+async function fetchPublicReelsMedia(
+  reelIds: string[]
+): Promise<{ answered: true; reels: Record<string, InstagramReelTray> } | { answered: false }> {
+  const guest = await getGuestWebSession();
+  if (!guest) return { answered: false };
+
+  const query = reelIds.map((id) => `reel_ids=${encodeURIComponent(id)}`).join("&");
+  try {
+    const response = await getBrowserClient().fetch(
+      `https://www.instagram.com/api/v1/feed/reels_media/?${query}`,
+      {
+        headers: {
+          Cookie: guest.cookie,
+          "X-CSRFToken": guest.csrf,
+          "X-IG-App-ID": "936619743392459",
+          "X-ASBD-ID": "359341",
+          "X-IG-WWW-Claim": "0",
+          ...(guest.lsd ? { "X-FB-LSD": guest.lsd } : {}),
+          Accept: "*/*",
+          Referer: "https://www.instagram.com/",
+        },
+      }
+    );
+    if (!response.ok) return { answered: false };
+    const data = (await response.json()) as { reels?: Record<string, InstagramReelTray> };
+    if (!data.reels || typeof data.reels !== "object") return { answered: false };
+    return { answered: true, reels: data.reels };
+  } catch {
+    return { answered: false };
+  }
+}
+
 /**
  * Fetches story/highlight reels WITHOUT any session cookie.
  * Uses multiple Instagram endpoints with browser-like and mobile-app headers.
@@ -1204,6 +1229,11 @@ export async function fetchReelsMediaAnonymous(
   reelIds: string[]
 ): Promise<Record<string, InstagramReelTray> | null> {
   if (reelIds.length === 0) return null;
+
+  const publicReels = await fetchPublicReelsMedia(reelIds);
+  if (publicReels.answered) {
+    return Object.keys(publicReels.reels).length > 0 ? publicReels.reels : null;
+  }
 
   const formBody = reelIds
     .map((id, i) => `reel_ids[${i}]=${encodeURIComponent(id)}`)

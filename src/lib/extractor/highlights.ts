@@ -2,10 +2,8 @@ import { ExtractedMediaData, MediaItem } from "../types/api";
 import { ParsedInstagramUrl } from "../security/sanitize";
 import { createInstagramError, InstagramExtractionError } from "./errors";
 import {
-  fetchReelsMedia,
   fetchReelsMediaAnonymous,
   fetchHighlightsFromAggregator,
-  getInstagramSessionHeaders,
   parseInstagramApiItem,
   InstagramRawItem,
 } from "./directApi";
@@ -15,19 +13,11 @@ export type HighlightExtractionResult =
   | InstagramExtractionError;
 
 /**
- * Dedicated service for retrieving Instagram Highlights.
- *
- * Extraction Priority:
- *   1. Authenticated session (server-side INSTAGRAM_SESSION_ID or client-supplied override)
- *   2. Anonymous Instagram web/mobile API endpoints (no session cookie)
- *   3. Third-party free aggregator services (storiesig, igram, snapinsta)
- *
- * Only returns AUTHENTICATION_REQUIRED if ALL three strategies fail.
+ * Retrieves a public Instagram Highlight without an account session.
  */
 export async function getHighlight(
   parsed: ParsedInstagramUrl,
-  safeUrl: string,
-  sessionOverride?: string | null
+  safeUrl: string
 ): Promise<HighlightExtractionResult> {
   const rawId = parsed.highlightId || parsed.shortcode;
   if (!rawId) {
@@ -41,14 +31,6 @@ export async function getHighlight(
 
   const highlightId = rawId.replace(/^highlight:/i, "");
 
-  // ─── STRATEGY 1: Authenticated Session (Preferred) ─────────────────────────
-  const sessionConfigured = Boolean(getInstagramSessionHeaders(sessionOverride));
-  if (sessionConfigured) {
-    const sessionResult = await trySessionExtraction(highlightId, parsed, safeUrl, sessionOverride);
-    if (sessionResult) return sessionResult;
-  }
-
-  // ─── STRATEGY 2: Anonymous Instagram Web/Mobile API ────────────────────────
   const anonymousResult = await tryAnonymousExtraction(highlightId, parsed, safeUrl);
   if (anonymousResult) return anonymousResult;
 
@@ -59,30 +41,13 @@ export async function getHighlight(
   // All strategies exhausted
   return createInstagramError(
     "AUTHENTICATION_REQUIRED",
-    "Unable to retrieve this Instagram Highlight right now.",
-    "This highlight may belong to a private account, has been deleted, or Instagram is temporarily blocking access. Please try again in a few moments.",
+    "This Highlight is not available without an Instagram login right now.",
+    "IgWorld downloads public Highlights only from Instagram's logged-out pages, so your account session is never sent. Private highlights stay unavailable.",
     "highlights"
   );
 }
 
-// ─── Strategy 1: Authenticated Session Extraction ────────────────────────────
-
-async function trySessionExtraction(
-  highlightId: string,
-  parsed: ParsedInstagramUrl,
-  safeUrl: string,
-  sessionOverride?: string | null
-): Promise<HighlightExtractionResult | null> {
-  try {
-    const reelId = `highlight:${highlightId}`;
-    const reels = await fetchReelsMedia([reelId], sessionOverride);
-    return processHighlightReelsResponse(reels, reelId, highlightId, parsed, safeUrl);
-  } catch {
-    return null;
-  }
-}
-
-// ─── Strategy 2: Anonymous Web/Mobile API Extraction ─────────────────────────
+// ─── Logged-out highlight extraction ─────────────────────────────────────────
 
 async function tryAnonymousExtraction(
   highlightId: string,

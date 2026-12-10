@@ -79,15 +79,8 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // 4a. Read per-request session override from client header (user-supplied sessionid)
-    //     Sanitize to bare token only — strip any extra cookie fields
-    const rawSessionHeader = request.headers.get("X-Instagram-Session") || null;
-    const sessionOverride = rawSessionHeader
-      ? rawSessionHeader
-          .replace(/sessionid=/gi, "")
-          .split(/[;,]/)[0]
-          .trim() || null
-      : null;
+    // Account session cookies are ignored. Sending a personal sessionid is what
+    // gets Instagram accounts restricted, and public media is fetched logged-out.
 
     // 4. Perform extraction with 22-second timeout guard (clear timer on completion)
     let timeoutId: ReturnType<typeof setTimeout> | undefined;
@@ -95,7 +88,7 @@ export async function POST(request: NextRequest) {
       timeoutId = setTimeout(() => reject(new Error("EXTRACTION_TIMEOUT")), 22000);
     });
 
-    const extractionPromise = extractInstagramMedia(url.trim(), tool, sessionOverride);
+    const extractionPromise = extractInstagramMedia(url.trim(), tool);
 
     let result;
     try {

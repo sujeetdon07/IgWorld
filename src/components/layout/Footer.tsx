@@ -116,6 +116,11 @@ export function Footer() {
                 </Link>
               </li>
               <li>
+                <Link href="/save-instagram-reels-to-android-gallery" className="hover:text-[var(--text-primary)] transition-colors">
+                  Save Reels on Android
+                </Link>
+              </li>
+              <li>
                 <Link href="/instagram-downloader-without-login" className="hover:text-[var(--text-primary)] transition-colors">
                   No-Login Safety Guide
                 </Link>

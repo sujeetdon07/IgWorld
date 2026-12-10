@@ -219,6 +219,7 @@ export default function HowToDownloadInstagramPage() {
             <li><Link className="text-[#e1306c] font-semibold hover:underline" href="/instagram-igtv-downloader">Instagram IGTV downloader</Link></li>
             <li><Link className="text-[#e1306c] font-semibold hover:underline" href="/instagram-share-link-downloader">Instagram /share/ link downloader</Link></li>
             <li><Link className="text-[#e1306c] font-semibold hover:underline" href="/save-instagram-reels-to-iphone-camera-roll">Save Instagram Reels to iPhone Camera Roll</Link></li>
+            <li><Link className="text-[#e1306c] font-semibold hover:underline" href="/save-instagram-reels-to-android-gallery">Save Instagram Reels to the Android gallery</Link></li>
             <li><Link className="text-[#e1306c] font-semibold hover:underline" href="/instagram-downloader-without-login">Instagram downloader without login</Link></li>
           </ul>
         </section>

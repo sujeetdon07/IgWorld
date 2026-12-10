@@ -1,5 +1,5 @@
 import { ExtractedMediaData, MediaItem } from "../types/api";
-import { fetchUserInfo, fetchUserInfoAnonymous } from "./directApi";
+import { fetchUserInfoAnonymous } from "./directApi";
 
 function cleanCdnUrl(rawUrl: string): string {
   let cleaned = rawUrl;
@@ -198,26 +198,16 @@ async function buildProfileResult(params: {
 }
 
 /**
- * Extracts public profile details and original/HD avatar image in original aspect ratio
+ * Extracts a public profile photo from Instagram's logged-out profile page.
+ * No account session is used.
  */
 export async function extractProfileData(
   username: string,
-  sourceUrl: string,
-  sessionOverride?: string | null
+  sourceUrl: string
 ): Promise<ExtractedMediaData | null> {
   const cleanUser = username.replace(/^[@"“”]+/, "").replace(/["“”]+$/, "").trim();
-
-  // Run authenticated HD lookup and fast Chrome-TLS anonymous SSR lookup in parallel.
-  // Prefers HD 1080x1080 if authenticated lookup succeeds; falls back to anonymous SSR (~500ms) with zero waterfall delay.
-  const [sessionResult, anonResult] = await Promise.allSettled([
-    fetchUserInfo(cleanUser, sessionOverride),
-    fetchUserInfoAnonymous(cleanUser),
-  ]);
-
-  const candidates = [
-    sessionResult.status === "fulfilled" ? sessionResult.value : null,
-    anonResult.status === "fulfilled" ? anonResult.value : null,
-  ];
+  const anonResult = await fetchUserInfoAnonymous(cleanUser);
+  const candidates = [anonResult];
 
   let chosenUser: (UserInfoCandidate & { biography?: string }) | null = null;
   let chosenBest: { url: string; isHd: boolean; width: number; height: number } | null = null;

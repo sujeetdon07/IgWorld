@@ -41,8 +41,8 @@ const ERROR_TEMPLATES: Record<ExtractionErrorCode, ErrorDetails> = {
     suggestion: "Our service strictly respects Instagram account privacy settings and cannot access private profiles.",
   },
   AUTHENTICATION_REQUIRED: {
-    message: "Instagram requires authentication to retrieve this content.",
-    suggestion: "Instagram restricts Stories and Highlights behind account authentication. Please verify the account is public, or ensure server API keys/sessions are configured.",
+    message: "Instagram is not serving this story or highlight to logged-out visitors.",
+    suggestion: "Public posts, Reels, and profile photos still download without an account. Private accounts stay private, and stories disappear 24 hours after they are posted.",
   },
   CONTENT_UNAVAILABLE: {
     message: "The requested Instagram content is currently unavailable.",

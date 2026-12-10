@@ -13,6 +13,7 @@ IgWorld is independent and is not affiliated with Instagram or Meta Platforms, I
 - [How to Download Instagram Guide](${SITE_URL}/how-to-download-instagram): Accepted link formats, /share/ redirect behavior, iPhone/Android saving steps, and constraints.
 - [Instagram Share Link Downloader](${SITE_URL}/instagram-share-link-downloader): How IgWorld resolves /share/reel/ and /share/ redirect links and removes igsh tracking tags.
 - [Save Reels to iPhone Camera Roll](${SITE_URL}/save-instagram-reels-to-iphone-camera-roll): iOS Safari -> Files app -> Save Video workflow without third-party apps.
+- [Save Reels to Android Gallery](${SITE_URL}/save-instagram-reels-to-android-gallery): Chrome saves the MP4 to Downloads; share it into Google Photos or Samsung Gallery.
 - [Instagram Downloader Without Login](${SITE_URL}/instagram-downloader-without-login): What works without signing in, privacy boundaries, and public-only enforcement.
 - [Instagram Reels Downloader](${SITE_URL}/instagram-reels-downloader): Download public Reels as MP4 with original audio.
 - [Instagram Video Downloader](${SITE_URL}/instagram-video-downloader): Download public feed videos as MP4.
