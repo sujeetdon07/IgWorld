@@ -181,10 +181,15 @@ export function parseInstagramApiItem(
   const imageCandidates = [
     ...(item.image_versions2?.candidates || []),
     ...(item.image_versions2?.items || []),
-  ];
+  ].filter((c) => Boolean(c?.url));
   let bestImage = imageCandidates[0];
+  let bestArea = (bestImage?.width || 0) * (bestImage?.height || 1);
   for (const candidate of imageCandidates) {
-    if ((candidate?.width || 0) > (bestImage?.width || 0)) bestImage = candidate;
+    const area = (candidate?.width || 0) * (candidate?.height || 1);
+    if (area > bestArea) {
+      bestImage = candidate;
+      bestArea = area;
+    }
   }
   const imageUrl = bestImage?.url || item.display_uri;
 

@@ -45,7 +45,7 @@ export function ResultCard({ data, onReset }: ResultCardProps) {
     : "";
 
   const directImageUrl = primaryMedia.imageUrl || primaryMedia.directUrl || primaryMedia.thumbnailUrl;
-  const streamPreviewUrl = `/api/v1/stream?url=${encodeURIComponent(directImageUrl)}&preview=true`;
+  const streamPreviewUrl = `/api/v1/stream?url=${encodeURIComponent(directImageUrl)}&type=${primaryMedia.extension || "jpg"}&preview=true`;
 
   const [useFallbackPreview, setUseFallbackPreview] = useState(false);
   const [useFallbackAvatar, setUseFallbackAvatar] = useState(false);
@@ -53,7 +53,7 @@ export function ResultCard({ data, onReset }: ResultCardProps) {
 
   const previewSrc = useFallbackPreview ? streamPreviewUrl : directImageUrl;
   const authorAvatarSrc = useFallbackAvatar && data.author.avatarUrl
-    ? `/api/v1/stream?url=${encodeURIComponent(data.author.avatarUrl)}&preview=true`
+    ? `/api/v1/stream?url=${encodeURIComponent(data.author.avatarUrl)}&type=jpg&preview=true`
     : data.author.avatarUrl || "";
 
   const handleImageError = () => {
@@ -189,6 +189,12 @@ export function ResultCard({ data, onReset }: ResultCardProps) {
               controls
               playsInline
               preload="metadata"
+              onError={(e) => {
+                const target = e.currentTarget;
+                if (target.dataset.streamFallback) return;
+                target.dataset.streamFallback = "1";
+                target.src = `/api/v1/stream?url=${encodeURIComponent(primaryMedia.directUrl)}&type=mp4&preview=true`;
+              }}
               className="w-full h-full object-contain"
             />
           </div>
@@ -219,8 +225,6 @@ export function ResultCard({ data, onReset }: ResultCardProps) {
               <a
                 href={downloadUrl}
                 download={downloadFilename}
-                target="_blank"
-                rel="noopener noreferrer"
                 className="w-full sm:w-auto px-5 sm:px-6 py-2.5 sm:py-3 rounded-xl bg-[#e1306c] hover:bg-[#d0255f] text-white text-white-force font-semibold text-sm sm:text-base flex items-center justify-center gap-2 shadow-xs transition-all active:scale-[0.99] text-center cursor-pointer btn-tactile"
               >
                 <Film className="w-4 h-4 stroke-[2]" />

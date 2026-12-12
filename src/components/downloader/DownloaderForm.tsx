@@ -454,7 +454,11 @@ export function DownloaderForm({
 
       {/* Result Display */}
       {resultData && !isLoading && (
-        <ResultCard data={resultData} onReset={handleClear} />
+        <ResultCard
+          key={`${resultData.id}_${resultData.media[0]?.directUrl || ""}`}
+          data={resultData}
+          onReset={handleClear}
+        />
       )}
     </div>
   );

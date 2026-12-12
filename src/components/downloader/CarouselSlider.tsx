@@ -29,7 +29,8 @@ export function CarouselSlider({ items, shortcode }: CarouselSliderProps) {
   const touchStartX = useRef<number | null>(null);
   const touchEndX = useRef<number | null>(null);
 
-  const currentItem = items[currentIndex] || items[0];
+  const safeIndex = Math.min(currentIndex, Math.max(items.length - 1, 0));
+  const currentItem = items[safeIndex] || items[0];
 
   const nextSlide = useCallback(() => {
     setCurrentIndex((prev) => (prev + 1) % items.length);
@@ -87,13 +88,12 @@ export function CarouselSlider({ items, shortcode }: CarouselSliderProps) {
       const link = document.createElement("a");
       link.href = item.downloadUrl;
       link.download = `instagram_${shortcode}_slide_${i + 1}.${item.extension}`;
-      link.target = "_blank";
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
 
-      // Interval to prevent browser pop-up blocking
-      await new Promise((r) => setTimeout(r, 600));
+      // Stagger consecutive downloads slightly so browsers queue all slides reliably
+      await new Promise((r) => setTimeout(r, 450));
     }
 
     setIsDownloadingAll(false);
@@ -180,6 +180,12 @@ export function CarouselSlider({ items, shortcode }: CarouselSliderProps) {
                       controls
                       playsInline
                       preload="metadata"
+                      onError={(e) => {
+                        const target = e.currentTarget;
+                        if (target.dataset.streamFallback) return;
+                        target.dataset.streamFallback = "1";
+                        target.src = `/api/v1/stream?url=${encodeURIComponent(item.directUrl)}&type=mp4&preview=true`;
+                      }}
                       className="w-full h-full object-contain"
                     />
                   ) : (
@@ -189,14 +195,12 @@ export function CarouselSlider({ items, shortcode }: CarouselSliderProps) {
                       loading="lazy"
                       decoding="async"
                       referrerPolicy="no-referrer"
-                      crossOrigin="anonymous"
                       className="w-full h-full object-cover"
                       onError={(e) => {
                         const target = e.currentTarget;
-                        const fallback = `/api/v1/stream?url=${encodeURIComponent(item.directUrl || item.thumbnailUrl)}&preview=true`;
-                        if (target.src !== fallback) {
-                          target.src = fallback;
-                        }
+                        if (target.dataset.previewFallback) return;
+                        target.dataset.previewFallback = "1";
+                        target.src = `/api/v1/stream?url=${encodeURIComponent(item.directUrl || item.thumbnailUrl)}&type=jpg&preview=true`;
                       }}
                     />
                   )}
@@ -213,8 +217,6 @@ export function CarouselSlider({ items, shortcode }: CarouselSliderProps) {
                     <a
                       href={item.downloadUrl}
                       download={`instagram_${shortcode}_slide_${idx + 1}.${item.extension}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
                       className="px-2.5 py-1.5 rounded-lg bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle-hover)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] text-xs font-medium flex items-center gap-1.5 transition-colors border border-[var(--border-subtle)]"
                     >
                       <ArrowDownToLine className="w-3 h-3 stroke-[2]" />
@@ -225,8 +227,6 @@ export function CarouselSlider({ items, shortcode }: CarouselSliderProps) {
                       <a
                         href={stillPhotoUrl}
                         download={`instagram_${shortcode}_slide_${idx + 1}_photo.jpg`}
-                        target="_blank"
-                        rel="noopener noreferrer"
                         className="px-2 py-1.5 rounded-lg bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle-hover)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] text-xs font-medium flex items-center gap-1 transition-colors border border-[var(--border-subtle)]"
                         title="Download still photo stream without audio track"
                       >
@@ -258,30 +258,34 @@ export function CarouselSlider({ items, shortcode }: CarouselSliderProps) {
                 controls
                 playsInline
                 preload="metadata"
+                onError={(e) => {
+                  const target = e.currentTarget;
+                  if (target.dataset.streamFallback) return;
+                  target.dataset.streamFallback = "1";
+                  target.src = `/api/v1/stream?url=${encodeURIComponent(currentItem.directUrl)}&type=mp4&preview=true`;
+                }}
                 className="w-full h-full object-contain"
               />
             ) : (
               <img
                 key={currentItem.directUrl}
                 src={currentItem.directUrl || currentItem.thumbnailUrl}
-                alt={`Slide ${currentIndex + 1} of ${items.length}`}
+                alt={`Slide ${safeIndex + 1} of ${items.length}`}
                 decoding="async"
                 referrerPolicy="no-referrer"
-                crossOrigin="anonymous"
                 className="w-full h-full object-contain"
                 onError={(e) => {
                   const target = e.currentTarget;
-                  const fallback = `/api/v1/stream?url=${encodeURIComponent(currentItem.directUrl || currentItem.thumbnailUrl)}&preview=true`;
-                  if (target.src !== fallback) {
-                    target.src = fallback;
-                  }
+                  if (target.dataset.previewFallback) return;
+                  target.dataset.previewFallback = "1";
+                  target.src = `/api/v1/stream?url=${encodeURIComponent(currentItem.directUrl || currentItem.thumbnailUrl)}&type=jpg&preview=true`;
                 }}
               />
             )}
 
             {/* Slide Index Badge */}
             <div className="absolute top-3 left-3 px-2.5 py-1 rounded-md bg-black/70 backdrop-blur-md text-xs font-mono font-medium text-white text-white-force border border-white/10 z-10">
-              {currentIndex + 1} / {items.length}
+              {safeIndex + 1} / {items.length}
             </div>
 
             {/* Media Type Badge */}
@@ -326,16 +330,16 @@ export function CarouselSlider({ items, shortcode }: CarouselSliderProps) {
           {items.length > 1 && items.length <= 15 && (
             <div className="flex items-center justify-center gap-1.5 py-1">
               {items.map((_, idx) => (
-                <button
-                  key={idx}
-                  type="button"
-                  onClick={() => setCurrentIndex(idx)}
-                  aria-label={`Go to slide ${idx + 1}`}
-                  className={`h-1.5 rounded-full transition-all cursor-pointer ${currentIndex === idx
-                      ? "w-6 bg-[#e1306c]"
-                      : "w-1.5 bg-[var(--border-subtle)] hover:bg-[var(--border-hover)]"
-                    }`}
-                />
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => setCurrentIndex(idx)}
+                    aria-label={`Go to slide ${idx + 1}`}
+                    className={`h-1.5 rounded-full transition-all cursor-pointer ${safeIndex === idx
+                        ? "w-6 bg-[#e1306c]"
+                        : "w-1.5 bg-[var(--border-subtle)] hover:bg-[var(--border-hover)]"
+                      }`}
+                  />
               ))}
             </div>
           )}
@@ -344,7 +348,7 @@ export function CarouselSlider({ items, shortcode }: CarouselSliderProps) {
           <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2">
             <div className="flex items-center gap-2 text-xs sm:text-sm text-[var(--text-muted)]">
               <span className="px-2.5 py-1 rounded-md bg-[var(--bg-surface-secondary)] border border-[var(--border-subtle)] font-mono text-[var(--text-secondary)] text-xs">
-                Slide {currentIndex + 1} of {items.length}
+                Slide {safeIndex + 1} of {items.length}
               </span>
               <span className="px-2.5 py-1 rounded-md bg-[var(--bg-surface-secondary)] border border-[var(--border-subtle)] font-mono text-[var(--text-secondary)] text-xs">
                 {currentItem.type === "video" ? "MP4 Video" : "JPG Photo"}
@@ -377,13 +381,11 @@ export function CarouselSlider({ items, shortcode }: CarouselSliderProps) {
               {/* Download Current Slide */}
               <a
                 href={currentItem.downloadUrl}
-                download={`instagram_${shortcode}_slide_${currentIndex + 1}.${currentItem.extension}`}
-                target="_blank"
-                rel="noopener noreferrer"
+                download={`instagram_${shortcode}_slide_${safeIndex + 1}.${currentItem.extension}`}
                 className="flex-1 sm:flex-initial px-5 py-2.5 sm:py-3 rounded-xl bg-[#e1306c] hover:bg-[#d0255f] text-white text-white-force font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-xs transition-all active:scale-[0.99] cursor-pointer btn-tactile"
               >
                 <ArrowDownToLine className="w-4 h-4 stroke-[2]" />
-                <span>Save Slide #{currentIndex + 1}</span>
+                <span>Save Slide #{safeIndex + 1}</span>
               </a>
             </div>
           </div>

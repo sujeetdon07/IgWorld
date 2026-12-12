@@ -6,7 +6,9 @@ export function normalizePastedInstagramInput(raw: string): string {
   if (!raw || typeof raw !== "string") return "";
 
   const trimmed = raw.trim().replace(/[\u200B-\u200D\uFEFF]/g, "");
-  const found = trimmed.match(/https?:\/\/[^\s<>"']+/i);
+  const found =
+    trimmed.match(/https?:\/\/[^\s<>"']+/i) ||
+    trimmed.match(/(?:www\.|m\.)?(?:instagram\.com|instagr\.am)\/[^\s<>"']+/i);
   const candidate = found ? found[0].replace(/[),.;]+$/, "") : trimmed;
   return unwrapInstagramLoginUrl(candidate);
 }

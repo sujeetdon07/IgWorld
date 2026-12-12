@@ -50,9 +50,11 @@ export async function GET(request: NextRequest) {
       upstreamHeaders["Range"] = clientRange;
     }
 
-    // 3. Timeout Controller (30 seconds)
+    // 3. Timeout Controller (30 seconds) & forward client abort
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 30000);
+    const onClientAbort = () => controller.abort();
+    request.signal.addEventListener("abort", onClientAbort, { once: true });
 
     let upstreamRes: Response;
     try {
@@ -67,9 +69,10 @@ export async function GET(request: NextRequest) {
       );
     } finally {
       clearTimeout(timeoutId);
+      request.signal.removeEventListener("abort", onClientAbort);
     }
 
-    if (!upstreamRes.ok && upstreamRes.status !== 206) {
+    if ((!upstreamRes.ok && upstreamRes.status !== 206) || !upstreamRes.body) {
       void upstreamRes.body?.cancel().catch(() => {});
       return NextResponse.json(
         { error: `Upstream media source returned HTTP ${upstreamRes.status}.` },
@@ -96,15 +99,17 @@ export async function GET(request: NextRequest) {
       (requestedType === "mp4" ? "video/mp4" : "image/jpeg");
 
     const isVideo = contentType.startsWith("video/") || requestedType === "mp4";
-    const expectedExt = isVideo ? ".mp4" : ".jpg";
+    const expectedExt = isVideo
+      ? ".mp4"
+      : contentType.includes("webp")
+        ? ".webp"
+        : ".jpg";
 
-    let cleanFilename = rawFilename
+    const cleanBase = rawFilename
       .replace(/[^a-zA-Z0-9._-]/g, "_")
-      .slice(0, 80);
-
-    if (!cleanFilename.endsWith(expectedExt)) {
-      cleanFilename += expectedExt;
-    }
+      .replace(/\.(mp4|jpg|jpeg|webp)$/i, "")
+      .slice(0, 75) || "instagram_media";
+    const cleanFilename = `${cleanBase}${expectedExt}`;
 
     const isInline = searchParams.get("disposition") === "inline" || searchParams.get("preview") === "true";
     const dispositionHeader = isInline ? "inline" : `attachment; filename="${cleanFilename}"`;

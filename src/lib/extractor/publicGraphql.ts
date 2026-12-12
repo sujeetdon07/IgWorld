@@ -110,6 +110,11 @@ export async function extractFromPublicGraphql(
         body: body.toString(),
       });
 
+      if (!response.ok) {
+        cachedSession = null;
+        continue;
+      }
+
       const text = await response.text();
       if (!text.trim().startsWith("{")) {
         cachedSession = null;
@@ -119,11 +124,17 @@ export async function extractFromPublicGraphql(
       const data = JSON.parse(text) as {
         data?: { xig_polaris_media?: { if_not_gated_logged_out?: InstagramRawItem | null } | null };
         message?: string;
+        errors?: Array<{ message?: string }>;
       };
 
       if (data.message && /wait a few minutes|login/i.test(data.message)) {
         cachedSession = null;
         return null;
+      }
+
+      if (Array.isArray(data.errors) && data.errors.length > 0 && !data.data?.xig_polaris_media) {
+        cachedSession = null;
+        continue;
       }
 
       item = data.data?.xig_polaris_media?.if_not_gated_logged_out ?? null;
