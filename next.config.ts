@@ -3,9 +3,6 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   serverExternalPackages: ["impit"],
-  experimental: {
-    inlineCss: true,
-  },
   images: {
     formats: ["image/avif", "image/webp"],
     remotePatterns: [

@@ -6,7 +6,6 @@ export const metadata = buildPageMetadata({
   title: TOOLS.carousel.title,
   description: TOOLS.carousel.metaDescription,
   path: `/${TOOLS.carousel.slug}`,
-  keywords: TOOLS.carousel.keywords,
 });
 
 export default function CarouselDownloaderPage() {

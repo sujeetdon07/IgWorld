@@ -8,7 +8,6 @@ interface StructuredDataProps {
   faqs?: { question: string; answer: string }[];
   howToSteps?: { step: number; title: string; instruction: string }[];
   featureList?: string[];
-  keywords?: string[];
 }
 
 export function StructuredData({
@@ -19,7 +18,6 @@ export function StructuredData({
   faqs,
   howToSteps,
   featureList,
-  keywords,
 }: StructuredDataProps) {
   const schemas: object[] = [];
 
@@ -30,7 +28,7 @@ export function StructuredData({
       "@type": "WebSite",
       "@id": `${SITE_URL}/#website`,
       name: "IgWorld",
-      alternateName: ["IgWorld Instagram Downloader", "IG Downloader", "Insta Downloader"],
+      alternateName: "IgWorld Instagram Downloader",
       url: SITE_URL,
       inLanguage: "en",
       description,
@@ -76,7 +74,6 @@ export function StructuredData({
         priceCurrency: "USD",
       },
       ...(featureList && featureList.length > 0 ? { featureList } : {}),
-      ...(keywords && keywords.length > 0 ? { keywords: keywords.join(", ") } : {}),
       dateModified: CONTENT_UPDATED,
       publisher: { "@id": `${SITE_URL}/#organization` },
     });

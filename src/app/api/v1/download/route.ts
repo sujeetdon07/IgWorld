@@ -79,8 +79,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Account session cookies are ignored. Sending a personal sessionid is what
-    // gets Instagram accounts restricted, and public media is fetched logged-out.
+    // Client cookies are never forwarded to Instagram.
 
     // 4. Perform extraction with 22-second timeout guard (clear timer on completion)
     let timeoutId: ReturnType<typeof setTimeout> | undefined;
@@ -134,6 +133,7 @@ export async function POST(request: NextRequest) {
         {
           success: false,
           type: result.type,
+          storyUrl: result.storyUrl,
           error: result.error || {
             code: "EXTRACTION_FAILED",
             message: "Unable to process Instagram URL.",

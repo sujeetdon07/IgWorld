@@ -3,7 +3,6 @@ import type { Metadata, Viewport } from "next";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { VidoVistaPromoBar } from "@/components/layout/VidoVistaPromoBar";
-import { VidoVistaPromoModal } from "@/components/layout/VidoVistaPromoModal";
 import { StructuredData } from "@/components/seo/StructuredData";
 import { SITE_URL } from "@/lib/constants";
 import "./globals.css";
@@ -34,13 +33,6 @@ export const metadata: Metadata = {
   },
   description:
     "Free no-login Instagram downloader (IG downloader) for public Reels, videos, photos, carousels, stories, highlights, and profile pictures (DP). Supports instagram.com/share/ links.",
-  keywords: [
-    "instagram downloader",
-    "download instagram reels",
-    "instagram video downloader",
-    "instagram story downloader",
-    "instagram profile picture downloader",
-  ],
   authors: [{ name: "IgWorld Team" }],
   creator: "IgWorld",
   publisher: "IgWorld",
@@ -62,7 +54,7 @@ export const metadata: Metadata = {
       "Paste a public Instagram link, including share links, and save the MP4 or JPG. No login. Private accounts are not supported.",
     images: [
       {
-        url: "/logo.png",
+        url: "/social-preview.png",
         width: 1200,
         height: 630,
         alt: "IgWorld — Instagram Media Downloader",
@@ -73,7 +65,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Instagram Downloader — Save Public Reels, Videos, and Photos",
     description: "Paste a public Instagram link and save the MP4 or JPG. No login.",
-    images: ["/logo.png"],
+    images: ["/social-preview.png"],
   },
   icons: {
     icon: [
@@ -122,14 +114,13 @@ export default function RootLayout({
         <StructuredData
           type="website"
           title="IgWorld — Instagram Media Downloader"
-          description="Free online Instagram downloader for Reels, Stories, Carousels, Photos, and Videos in HD."
+          description="Free online Instagram downloader for Reels, Stories, Carousels, Photos, and Videos at the available resolution."
           url={SITE_URL}
         />
         <VidoVistaPromoBar />
         <Navbar />
         <main className="flex-1">{children}</main>
         <Footer />
-        <VidoVistaPromoModal />
       </body>
     </html>
   );

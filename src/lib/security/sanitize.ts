@@ -192,7 +192,7 @@ export function parseInstagramUrl(rawUrl: string): ParsedInstagramUrl {
   );
   if (storyMatch && storyMatch[1].toLowerCase() !== "highlights") {
     const username = storyMatch[1];
-    const storyId = storyMatch[2] || undefined;
+    const storyId = (storyMatch[2] || storyMediaId)?.replace(/^(\d+)_\d+$/, "$1");
     return {
       isValid: true,
       type: "story",

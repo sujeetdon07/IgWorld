@@ -6,7 +6,6 @@ export const metadata = buildPageMetadata({
   title: TOOLS.igtv.title,
   description: TOOLS.igtv.metaDescription,
   path: `/${TOOLS.igtv.slug}`,
-  keywords: TOOLS.igtv.keywords,
 });
 
 export default function IgtvDownloaderPage() {

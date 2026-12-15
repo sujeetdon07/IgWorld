@@ -179,7 +179,7 @@ export function CarouselSlider({ items, shortcode }: CarouselSliderProps) {
                       poster={item.thumbnailUrl}
                       controls
                       playsInline
-                      preload="metadata"
+                      preload="none"
                       onError={(e) => {
                         const target = e.currentTarget;
                         if (target.dataset.streamFallback) return;
@@ -211,7 +211,7 @@ export function CarouselSlider({ items, shortcode }: CarouselSliderProps) {
 
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                   <span className="text-[11px] font-mono text-[var(--text-muted)]">
-                    {item.quality || (item.type === "video" ? "1080p MP4" : "HD JPG")}
+                    {item.type === "video" ? "MP4" : "JPG"}
                   </span>
                   <div className="flex items-center gap-1.5">
                     <a

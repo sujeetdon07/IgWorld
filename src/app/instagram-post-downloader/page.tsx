@@ -6,7 +6,6 @@ export const metadata = buildPageMetadata({
   title: TOOLS.post.title,
   description: TOOLS.post.metaDescription,
   path: `/${TOOLS.post.slug}`,
-  keywords: TOOLS.post.keywords,
 });
 
 export default function PostDownloaderPage() {

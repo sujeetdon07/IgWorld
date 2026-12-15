@@ -3,7 +3,7 @@ import { CONTENT_UPDATED, SITE_URL } from "@/lib/constants";
 export function GET() {
   const body = `# IgWorld
 
-> IgWorld is a free, browser-based Instagram downloader (IG downloader, Insta video saver, IG story saver, and Insta DP viewer) that saves publicly accessible Instagram Reels, videos, photos, carousels, active stories, highlights, IGTV posts, and profile pictures. No Instagram login or app install is required. Private accounts are not supported.
+> IgWorld is a free, browser-based Instagram downloader that saves publicly accessible Instagram Reels, videos, photos, carousels, active stories, highlights, IGTV posts, and profile pictures. No Instagram login or app install is required. Private accounts are not supported.
 
 IgWorld is independent and is not affiliated with Instagram or Meta Platforms, Inc.
 
@@ -15,7 +15,7 @@ IgWorld is independent and is not affiliated with Instagram or Meta Platforms, I
 - [Save Reels to iPhone Camera Roll](${SITE_URL}/save-instagram-reels-to-iphone-camera-roll): iOS Safari -> Files app -> Save Video workflow without third-party apps.
 - [Save Reels to Android Gallery](${SITE_URL}/save-instagram-reels-to-android-gallery): Chrome saves the MP4 to Downloads; share it into Google Photos or Samsung Gallery.
 - [Instagram Downloader Without Login](${SITE_URL}/instagram-downloader-without-login): What works without signing in, privacy boundaries, and public-only enforcement.
-- [Instagram Reels Downloader](${SITE_URL}/instagram-reels-downloader): Download public Reels as MP4 with original audio.
+- [Instagram Reels Downloader](${SITE_URL}/instagram-reels-downloader): Download public Reels as MP4 with audio when available.
 - [Instagram Video Downloader](${SITE_URL}/instagram-video-downloader): Download public feed videos as MP4.
 - [Instagram Photo & Post Downloader](${SITE_URL}/instagram-post-downloader): Download public single photos and posts in published JPG/MP4 quality.
 - [Instagram Carousel Downloader](${SITE_URL}/instagram-carousel-downloader): Preview and save slides from public carousel posts sequentially or individually.
@@ -24,7 +24,12 @@ IgWorld is independent and is not affiliated with Instagram or Meta Platforms, I
 - [Instagram Profile Picture Downloader](${SITE_URL}/instagram-profile-picture-downloader): View and download public profile avatars (DP) via profile URL or @username.
 - [Instagram IGTV Downloader](${SITE_URL}/instagram-igtv-downloader): Download public /tv/ videos in MP4.
 
+- [Instagram Archive Guide](${SITE_URL}/instagram-archive-download): Open a local Instagram ZIP export and save individual Stories, archived posts and profile photos without re-encoding.
+
 ## Factual Capabilities & Constraints
+
+- **Resolution**: IgWorld streams the version Instagram exposes without upscaling. Original uploads, HD avatars and audio tracks are not guaranteed.
+- **Archives**: Private Story and post archives require the owner's Instagram account. Only publicly visible Highlights can be retrieved here.
 
 - **No Login / No Passwords**: Users never enter Instagram credentials or cookies on the website.
 - **Public Content Only**: Private accounts, follower-only stories/posts, and expired 24-hour stories are not supported.

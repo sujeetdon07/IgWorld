@@ -20,6 +20,13 @@ export function unwrapInstagramLoginUrl(raw: string): string {
   try {
     const url = new URL(raw.startsWith("http") ? raw : `https://${raw}`);
     const host = url.hostname.toLowerCase();
+    if ((host === "instagram.com" || host.endsWith(".instagram.com")) && /^\/accounts\/login\/?$/.test(url.pathname)) {
+      const next = url.searchParams.get("next");
+      if (next?.startsWith("/") && !next.startsWith("//")) {
+        const target = new URL(next, "https://www.instagram.com");
+        if (target.hostname === "www.instagram.com") return target.href;
+      }
+    }
     if (host === "l.instagram.com" || host === "lm.instagram.com") {
       const target = url.searchParams.get("u") || url.searchParams.get("url");
       if (target && /instagram\.com|instagr\.am/i.test(target)) {

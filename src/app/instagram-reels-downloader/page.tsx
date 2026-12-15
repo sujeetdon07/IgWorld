@@ -6,7 +6,6 @@ export const metadata = buildPageMetadata({
   title: TOOLS.reels.title,
   description: TOOLS.reels.metaDescription,
   path: `/${TOOLS.reels.slug}`,
-  keywords: TOOLS.reels.keywords,
 });
 
 export default function ReelsDownloaderPage() {
@@ -21,7 +20,7 @@ export default function ReelsDownloaderPage() {
             Download Instagram Reels in Original MP4 Quality with Audio
           </h2>
           <p>
-            The IgWorld Instagram Reels Downloader saves public Reels directly from Instagram&apos;s CDN as standard MP4 files with their original audio track intact and no added watermarks. Paste any <code className="px-1 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--text-primary)]">/reel/</code>, <code className="px-1 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--text-primary)]">/username/reel/</code>, or <code className="px-1 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--text-primary)]">/share/reel/</code> link—no Instagram login or app install required.
+            The IgWorld Instagram Reels Downloader saves public Reels directly from Instagram&apos;s CDN as standard MP4 files with any available audio and no added watermarks. Paste any <code className="px-1 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--text-primary)]">/reel/</code>, <code className="px-1 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--text-primary)]">/username/reel/</code>, or <code className="px-1 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--text-primary)]">/share/reel/</code> link—no Instagram login or app install required.
           </p>
           <h3 className="text-xl font-bold text-[var(--text-primary)] pt-2">
             Why Browser Downloading Beats App-Store Downloader Apps

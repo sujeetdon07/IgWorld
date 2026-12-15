@@ -6,7 +6,7 @@ import { FaqAccordion } from "@/components/seo/FaqAccordion";
 import { Breadcrumbs } from "@/components/seo/Breadcrumbs";
 import { StructuredData } from "@/components/seo/StructuredData";
 import { AdSlot } from "@/components/monetization/AdSlot";
-import { CONTENT_UPDATED, GUIDE_PAGES, TOOLS, SITE_URL } from "@/lib/constants";
+import { GUIDE_PAGES, TOOLS, SITE_URL } from "@/lib/constants";
 
 interface ToolPageTemplateProps {
   tool: ToolDefinition;
@@ -21,13 +21,12 @@ export function ToolPageTemplate({ tool, contentSection }: ToolPageTemplateProps
     <div className="space-y-12 pb-16">
       <StructuredData
         type="tool"
-        title={tool.title}
+        title={tool.name}
         description={tool.metaDescription}
         url={`${SITE_URL}/${tool.slug}`}
         faqs={tool.faqs}
         howToSteps={tool.howToSteps}
         featureList={tool.features.map((f) => `${f.title}: ${f.description}`)}
-        keywords={tool.keywords}
       />
 
       <Breadcrumbs items={[{ label: tool.shortName }]} />
@@ -46,9 +45,9 @@ export function ToolPageTemplate({ tool, contentSection }: ToolPageTemplateProps
             </span>
             <span className="font-bold text-[var(--text-primary)]">IgWorld</span>
             <span className="text-[var(--text-muted)]">•</span>
-            <span className="text-[#e1306c] font-bold">Original Quality</span>
+            <span className="text-[#e1306c] font-bold">No added watermark</span>
             <span className="text-[var(--text-muted)]">•</span>
-            <span>Zero Login</span>
+            <span>No login</span>
           </div>
 
           <h1 className="text-[28px] sm:text-5xl font-extrabold tracking-tight text-[var(--text-primary)] leading-[1.15]">
@@ -56,7 +55,7 @@ export function ToolPageTemplate({ tool, contentSection }: ToolPageTemplateProps
           </h1>
 
           <p className="mt-3 sm:mt-4 text-xs sm:text-base text-[var(--text-secondary)] max-w-2xl mx-auto leading-relaxed">
-            {tool.subtitle} No login required. Public content only. Updated {CONTENT_UPDATED}.
+            {tool.subtitle}
           </p>
         </div>
 
@@ -118,7 +117,7 @@ export function ToolPageTemplate({ tool, contentSection }: ToolPageTemplateProps
             </h2>
             <p className="text-xs sm:text-sm text-[var(--text-secondary)] max-w-md mx-auto">
               Copy the link, paste it here, and save the file. Share links are explained in the{" "}
-              <Link href="/how-to-download-instagram" className="text-[#e1306c] font-semibold hover:underline">
+              <Link prefetch={false} href="/how-to-download-instagram" className="text-[#e1306c] font-semibold hover:underline">
                 Instagram download guide
               </Link>
               .
@@ -159,7 +158,7 @@ export function ToolPageTemplate({ tool, contentSection }: ToolPageTemplateProps
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
           {relatedTools.map((rel) => (
-            <Link
+            <Link prefetch={false}
               key={rel.id}
               href={`/${rel.slug}`}
               className="colorful-card p-4 flex items-center justify-between text-xs sm:text-sm font-semibold text-[var(--text-secondary)] hover:text-[#e1306c] transition-all group"
@@ -173,7 +172,7 @@ export function ToolPageTemplate({ tool, contentSection }: ToolPageTemplateProps
         <div className="mt-5 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs text-[var(--text-muted)]">
           <span className="font-semibold text-[var(--text-secondary)]">Guides:</span>
           {GUIDE_PAGES.map((guide) => (
-            <Link
+            <Link prefetch={false}
               key={guide.slug}
               href={`/${guide.slug}`}
               className="hover:text-[#e1306c] underline-offset-4 hover:underline transition-colors"

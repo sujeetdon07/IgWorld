@@ -2,7 +2,7 @@ import Link from "next/link";
 import { DownloaderForm } from "@/components/downloader/DownloaderForm";
 import { Breadcrumbs } from "@/components/seo/Breadcrumbs";
 import { FaqAccordion } from "@/components/seo/FaqAccordion";
-import { CONTENT_UPDATED, SITE_URL } from "@/lib/constants";
+import { GUIDE_PUBLISHED, SITE_URL } from "@/lib/constants";
 import { buildPageMetadata } from "@/lib/seo";
 
 const TITLE = "Instagram Share Link Downloader — Convert /share/ Links to MP4 & JPG";
@@ -13,13 +13,6 @@ export const metadata = buildPageMetadata({
   title: TITLE,
   description: DESCRIPTION,
   path: "/instagram-share-link-downloader",
-  keywords: [
-    "instagram share link downloader",
-    "download instagram share reel link",
-    "instagram.com/share/reel/ downloader",
-    "instagram share link not working",
-    "convert instagram share link to mp4",
-  ],
 });
 
 const FAQS = [
@@ -51,8 +44,8 @@ const ARTICLE_LD = {
   headline: TITLE,
   description: DESCRIPTION,
   inLanguage: "en",
-  datePublished: CONTENT_UPDATED,
-  dateModified: CONTENT_UPDATED,
+  datePublished: GUIDE_PUBLISHED,
+  dateModified: GUIDE_PUBLISHED,
   mainEntityOfPage: `${SITE_URL}/instagram-share-link-downloader`,
   author: { "@id": `${SITE_URL}/#organization` },
   publisher: { "@id": `${SITE_URL}/#organization` },
@@ -93,7 +86,7 @@ export default function ShareLinkDownloaderPage() {
 
       <section className="px-4 sm:px-6 text-center max-w-[860px] mx-auto space-y-4">
         <p className="text-xs font-semibold uppercase tracking-wider text-[#e1306c]">
-          Updated {CONTENT_UPDATED}
+          Updated {GUIDE_PUBLISHED}
         </p>
         <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-[var(--text-primary)] leading-tight">
           Download Instagram <span className="gradient-text-insta">/share/</span> Links

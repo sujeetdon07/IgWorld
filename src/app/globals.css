@@ -429,3 +429,10 @@ button:focus-visible {
     scroll-behavior: auto !important;
   }
 }
+/* Avoid continuously compositing large blurred layers on phones. */
+@media (max-width: 768px) {
+  .ambient-aura-pink, .ambient-aura-orange, .ambient-aura-purple {
+    animation: none;
+    filter: none;
+  }
+}

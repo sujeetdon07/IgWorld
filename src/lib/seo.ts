@@ -5,7 +5,6 @@ interface BuildPageMetadataOptions {
   title: string;
   description: string;
   path: string;
-  keywords?: string[];
   type?: "website" | "article";
   absoluteTitle?: boolean;
 }
@@ -18,7 +17,6 @@ export function buildPageMetadata({
   title,
   description,
   path,
-  keywords,
   type = "website",
   absoluteTitle = false,
 }: BuildPageMetadataOptions): Metadata {
@@ -28,7 +26,6 @@ export function buildPageMetadata({
   return {
     title: absoluteTitle ? { absolute: title } : title,
     description,
-    ...(keywords && keywords.length > 0 ? { keywords } : {}),
     alternates: {
       canonical: normalizedPath,
     },
@@ -41,7 +38,7 @@ export function buildPageMetadata({
       url: fullUrl,
       images: [
         {
-          url: "/logo.png",
+          url: "/social-preview.png",
           width: 1200,
           height: 630,
           alt: title,
@@ -52,7 +49,7 @@ export function buildPageMetadata({
       card: "summary_large_image",
       title,
       description,
-      images: ["/logo.png"],
+      images: ["/social-preview.png"],
     },
   };
 }

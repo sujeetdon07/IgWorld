@@ -19,7 +19,7 @@ export default function PrivacyPolicyPage() {
           Privacy Policy
         </h1>
         <p className="text-[var(--text-muted)] text-xs sm:text-sm">
-          Last Updated: September 13, 2026 • IgWorld Independent Service
+          Last Updated: December 15, 2026 • IgWorld Independent Service
         </p>
       </div>
 
@@ -48,7 +48,7 @@ export default function PrivacyPolicyPage() {
           At IgWorld, user privacy is our highest technical priority. We do <strong>NOT</strong> collect, request, or store:
         </p>
         <ul className="list-disc pl-6 space-y-1 text-[var(--text-muted)]">
-          <li>Instagram login credentials, usernames, or passwords.</li>
+          <li>Instagram login credentials or passwords.</li>
           <li>Instagram session cookies or authentication tokens.</li>
           <li>Personal identifying information such as names, physical addresses, or phone numbers.</li>
           <li>Tracking databases linking specific user IP addresses to specific media downloads.</li>
@@ -63,7 +63,9 @@ export default function PrivacyPolicyPage() {
       </section>
 
       <section className="space-y-3">
-        <h2 className="text-lg font-bold text-[var(--text-heading)]">3. Third-Party CDNs and Media Delivery</h2>
+        <h2 className="text-lg font-bold text-[var(--text-heading)]">3. Public media and local ZIP files</h2>
+        <p>For public Story and profile picture requests, IgWorld may send the requested Instagram username to HikerAPI when that service is enabled. IgWorld does not send your ZIP archive, browser cookies or Instagram login to that provider.</p>
+        <p>When you choose an Instagram export, your browser reads its file list locally and extracts the media you select. Close the archive to clear the selection and release the preview.</p>
         <p className="text-[var(--text-muted)]">
           When you request a download, IgWorld resolves the direct public media URL from Instagram&apos;s Content Delivery Network (CDN) and streams it directly to your browser or client application. We act solely as a transit proxy and do not store copies of video or image files permanently on our servers.
         </p>

@@ -1,4 +1,4 @@
-import { isInstagramShareUrl } from "../instagramLinks";
+import { isInstagramShareUrl, unwrapInstagramLoginUrl } from "../instagramLinks";
 import { getBrowserClient } from "./browserClient";
 
 const BROWSER_UA =
@@ -78,8 +78,10 @@ async function performShareResolution(rawUrl: string): Promise<string> {
   let current = rawUrl;
   for (let hop = 0; hop < 5; hop++) {
     if (!isInstagramShareUrl(current)) {
-      setCachedShareUrl(rawUrl, current);
-      return current;
+      const resolved = unwrapInstagramLoginUrl(current);
+      if (!isAllowedRedirectHost(new URL(resolved).hostname)) break;
+      setCachedShareUrl(rawUrl, resolved);
+      return resolved;
     }
 
     const controller = new AbortController();

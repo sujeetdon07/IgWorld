@@ -17,6 +17,7 @@ export { getHighlight } from "./highlights";
 export interface ExtractionResult {
   success: boolean;
   type?: ToolType;
+  storyUrl?: string;
   data?: ExtractedMediaData;
   error?: {
     code: ExtractionErrorCode;
@@ -51,10 +52,14 @@ export async function extractInstagramMedia(
   }
 
   // Share links (/share/TOKEN, /share/reel/TOKEN) redirect to the real /p/ or /reel/ shortcode.
-  const safeUrl = await resolveInstagramShareUrl(ssrfCheck.sanitizedUrl);
+  let safeUrl = await resolveInstagramShareUrl(ssrfCheck.sanitizedUrl);
 
   // 2. Parse URL structure
-  const parsed = parseInstagramUrl(safeUrl);
+  let parsed = parseInstagramUrl(safeUrl);
+  if (preferredTool === "story" && parsed.isValid && parsed.type === "profile" && parsed.username) {
+    safeUrl = `https://www.instagram.com/stories/${parsed.username}/`;
+    parsed = parseInstagramUrl(safeUrl);
+  }
   if (!parsed.isValid) {
     return {
       success: false,
@@ -66,7 +71,9 @@ export async function extractInstagramMedia(
     };
   }
 
-  const cacheKey = `${parsed.type}:${parsed.storyId || parsed.highlightId || parsed.shortcode || parsed.username || safeUrl}`;
+  const cacheKey = parsed.type === "story"
+    ? `story:${parsed.username?.toLowerCase()}:${parsed.storyId || "active"}`
+    : `${parsed.type}:${parsed.highlightId || parsed.shortcode || parsed.username || safeUrl}${parsed.storyMediaId ? ":" + parsed.storyMediaId : ""}`;
 
   const cachedData = mediaCache.get(cacheKey);
   if (cachedData) {
@@ -87,7 +94,7 @@ export async function extractInstagramMedia(
     if (parsed.type === "profile" && parsed.username) {
       const profileData = await extractProfileData(parsed.username, safeUrl);
       if (profileData) {
-        mediaCache.set(cacheKey, profileData);
+        mediaCache.set(cacheKey, profileData, 120_000);
         return { success: true, data: profileData };
       }
       return {
@@ -95,7 +102,7 @@ export async function extractInstagramMedia(
         error: {
           code: "CONTENT_UNAVAILABLE",
           message: `The public profile photo for @${parsed.username} could not be loaded.`,
-          suggestion: "Check the username spelling and try the Profile DP tab again.",
+          suggestion: "Check that the account is public and the username is correct. Instagram may be temporarily withholding the photo.",
         },
       };
     }
@@ -104,7 +111,11 @@ export async function extractInstagramMedia(
     if (parsed.type === "story") {
       const storyResult = await getStory(parsed, safeUrl);
       if (storyResult.success && storyResult.data) {
-        mediaCache.set(cacheKey, storyResult.data);
+        mediaCache.set(cacheKey, storyResult.data, 45_000);
+      }
+      if (!storyResult.success && parsed.username && (!parsed.storyId || /^\d+$/.test(parsed.storyId))) {
+        const path = parsed.storyId ? parsed.storyId + "/" : "";
+        return { ...storyResult, storyUrl: `https://www.instagram.com/stories/${parsed.username}/${path}` };
       }
       return storyResult;
     }

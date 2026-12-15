@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
+import Link from "next/link";
 import dynamic from "next/dynamic";
 import {
   Clipboard,
@@ -44,7 +45,7 @@ function LoadingProgressBar() {
 
   useEffect(() => {
     const interval = setInterval(() => {
-      setProgress((prev) => (prev < 90 ? prev + 15 : prev));
+      setProgress((prev) => Math.min(90, prev + 15));
     }, 350);
     return () => clearInterval(interval);
   }, []);
@@ -147,7 +148,7 @@ function detectInstagramToolType(inputUrl: string, currentTool: ToolType): ToolT
     return "story";
   }
   if (extractAccountUsername(inputUrl)) {
-    return "profile";
+    return currentTool === "story" ? "story" : "profile";
   }
   return currentTool;
 }
@@ -165,6 +166,7 @@ export function DownloaderForm({
     code?: ExtractionErrorCode;
     message: string;
     suggestion?: string;
+    storyUrl?: string;
   } | null>(null);
 
   const inputRef = useRef<HTMLInputElement>(null);
@@ -183,13 +185,19 @@ export function DownloaderForm({
   }, []);
 
   const handleSelectTab = useCallback((tab: ToolType) => {
+    if (tab === activeTool) return;
+    abortControllerRef.current?.abort();
+    abortControllerRef.current = null;
+    setIsLoading(false);
+    setResultData(null);
     setActiveTool(tab);
     setError(null);
-  }, []);
+  }, [activeTool]);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = e.target.value;
     setUrl(val);
+    setResultData(null);
     if (error) setError(null);
 
     // Auto-detect tool tab when recognizable link is entered
@@ -208,6 +216,7 @@ export function DownloaderForm({
         if (text) {
           const pasted = normalizePastedInstagramInput(text);
           setUrl(pasted);
+          setResultData(null);
           if (error) setError(null);
           const detected = detectInstagramToolType(pasted, activeTool);
           if (detected !== activeTool && detected !== "igtv") {
@@ -254,9 +263,7 @@ export function DownloaderForm({
 
     // Auto-detect profile handle vs media link
     const username = extractAccountUsername(cleanUrl);
-    const effectiveType = username
-      ? "profile"
-      : detectInstagramToolType(cleanUrl, activeTool);
+    const effectiveType = detectInstagramToolType(cleanUrl, activeTool);
 
     setIsLoading(true);
     setError(null);
@@ -281,7 +288,7 @@ export function DownloaderForm({
         const errCode = resJson.error?.code as ExtractionErrorCode;
 
         let friendlyMessage = "We couldn't retrieve this Instagram media.";
-        let friendlySuggestion: string | undefined = "Please check that the link is correct and try again.";
+        let friendlySuggestion: string | undefined = resJson.error?.suggestion || "Please check that the link is correct and try again.";
 
         if (errCode === "CONTENT_PRIVATE") {
           friendlyMessage = resJson.error?.message || "This account is private.";
@@ -308,11 +315,14 @@ export function DownloaderForm({
           code: errCode,
           message: friendlyMessage,
           suggestion: friendlySuggestion,
+          storyUrl: resJson.type === "story" && /^https:\/\/www\.instagram\.com\/stories\/[a-z0-9_.]+\/(?:[0-9]+\/)?$/i.test(resJson.storyUrl)
+            ? resJson.storyUrl : undefined,
         });
       } else {
         setResultData(resJson.data);
       }
     } catch (err: unknown) {
+      if (controller.signal.aborted) return;
       if (err instanceof DOMException && err.name === "AbortError") return;
       setError({
         message: "Unable to reach the media service.",
@@ -358,7 +368,7 @@ export function DownloaderForm({
               type="text"
               value={url}
               onChange={handleInputChange}
-              placeholder={placeholderText}
+              placeholder={activeTool === "story" ? "Paste a Story link or @username" : activeTool === "profile" ? "Paste a profile link or @username" : placeholderText}
               disabled={isLoading}
               autoComplete="off"
               spellCheck="false"
@@ -417,9 +427,16 @@ export function DownloaderForm({
               <AtSign className="w-3.5 h-3.5 text-[#e1306c] shrink-0" />
               <span>Target username: <strong className="text-[var(--text-primary)] font-semibold">@{detectedUser}</strong></span>
             </div>
-            <span className="text-[11px] text-[var(--text-muted)] hidden sm:inline">Click Download to retrieve HD Profile Picture</span>
+            <span className="text-[11px] text-[var(--text-muted)] hidden sm:inline">{activeTool === "story" ? "Find active Stories" : "View profile picture"}</span>
           </div>
         )}
+      </div>
+
+      <div className="text-center pt-2 text-xs sm:text-sm">
+        <Link href="/instagram-archive-download#open-export" prefetch={false} className="underline underline-offset-4 font-medium">
+          Open your Instagram archive ZIP
+        </Link>
+        <span className="text-[var(--text-muted)]"> · Save Stories and profile photos on this device</span>
       </div>
 
       {/* Loading Bar State */}
@@ -438,6 +455,12 @@ export function DownloaderForm({
                 <p className="text-xs sm:text-sm text-rose-700 dark:text-rose-300/80 leading-relaxed">
                   {error.suggestion}
                 </p>
+              )}
+              {error.storyUrl && (
+                <a href={error.storyUrl} target="_blank" rel="noopener noreferrer"
+                  className="inline-block pt-2 text-sm font-semibold underline underline-offset-4">
+                  Open Story on Instagram
+                </a>
               )}
             </div>
             <button

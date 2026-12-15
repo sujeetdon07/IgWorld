@@ -32,13 +32,13 @@ const QUICK_NAV_TOOLS = [
 ];
 
 const ALL_TOOLS = [
-  { name: "Reels Downloader", href: "/instagram-reels-downloader", icon: Film, desc: "Save full HD reels with original sound" },
+  { name: "Reels Downloader", href: "/instagram-reels-downloader", icon: Film, desc: "Save Reels as MP4 with available audio" },
   { name: "Video Downloader", href: "/instagram-video-downloader", icon: Video, desc: "Download public feed videos in MP4" },
   { name: "Photo Downloader", href: "/instagram-post-downloader", icon: ImageIcon, desc: "Save high-resolution photos in JPG" },
   { name: "Carousel Downloader", href: "/instagram-carousel-downloader", icon: Layers, desc: "Extract multi-slide photo & video albums" },
   { name: "Story Downloader", href: "/instagram-story-downloader", icon: History, desc: "Save active 24-hour stories" },
   { name: "Highlights Downloader", href: "/instagram-highlights-downloader", icon: Bookmark, desc: "Archive curated profile highlights" },
-  { name: "Profile Picture (DP)", href: "/instagram-profile-picture-downloader", icon: User, desc: "View & save full 1080p profile pictures" },
+  { name: "Profile Picture (DP)", href: "/instagram-profile-picture-downloader", icon: User, desc: "View & save full-size profile pictures" },
   { name: "IGTV Downloader", href: "/instagram-igtv-downloader", icon: Tv, desc: "Download long-form IGTV video streams" },
 ];
 
@@ -71,13 +71,13 @@ export function Navbar() {
       <div className="max-w-[1240px] mx-auto px-4 sm:px-6 lg:px-8 h-full flex items-center justify-between gap-4">
 
         {/* Brand Logo */}
-        <Link
+        <Link prefetch={false}
           href="/"
           className="flex items-center shrink-0 group select-none py-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#e1306c]/40 rounded-lg"
           aria-label="IgWorld Homepage"
         >
           <Image
-            src="/logo.png"
+            src="/logo.webp"
             alt="IgWorld"
             width={126}
             height={42}
@@ -92,7 +92,7 @@ export function Navbar() {
           {QUICK_NAV_TOOLS.map((tool) => {
             const isActive = pathname === tool.href;
             return (
-              <Link
+              <Link prefetch={false}
                 key={tool.href}
                 href={tool.href}
                 className={`px-3 py-1.5 text-sm font-medium rounded-lg transition-all ${isActive
@@ -134,7 +134,7 @@ export function Navbar() {
                       const isActive = pathname === tool.href;
                       const toolColor = TOOL_COLORS[tool.href] || { iconColor: "text-[#e1306c]", bg: "bg-[#e1306c]/10" };
                       return (
-                        <Link
+                        <Link prefetch={false}
                           key={tool.href}
                           href={tool.href}
                           onClick={() => setDropdownOpen(false)}
@@ -200,7 +200,7 @@ export function Navbar() {
               const isActive = pathname === tool.href;
               const toolColor = TOOL_COLORS[tool.href] || { iconColor: "text-[#e1306c]", bg: "bg-[#e1306c]/10" };
               return (
-                <Link
+                <Link prefetch={false}
                   key={tool.href}
                   href={tool.href}
                   onClick={() => setMobileMenuOpen(false)}
@@ -232,7 +232,7 @@ export function Navbar() {
               </span>
               <ExternalLink className="w-3.5 h-3.5 shrink-0" />
             </a>
-            <Link
+            <Link prefetch={false}
               href="/contact"
               onClick={() => setMobileMenuOpen(false)}
               className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-secondary)] transition-colors"

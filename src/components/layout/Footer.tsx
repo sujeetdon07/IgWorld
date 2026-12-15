@@ -10,13 +10,13 @@ export function Footer() {
 
           {/* Brand & Purpose Column */}
           <div className="lg:col-span-2 space-y-3.5">
-            <Link
+            <Link prefetch={false}
               href="/"
               className="inline-flex items-center select-none py-0.5 group focus:outline-none focus-visible:ring-2 focus-visible:ring-[#e1306c]/40 rounded-lg"
               aria-label="IgWorld Homepage"
             >
               <Image
-                src="/logo.png"
+                src="/logo.webp"
                 alt="IgWorld"
                 width={120}
                 height={40}
@@ -25,7 +25,7 @@ export function Footer() {
               />
             </Link>
             <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed max-w-sm">
-              Free, browser-based media utility to save public Instagram Reels, Stories, Photos, and Carousels in their native, lossless resolution.
+              Free, browser-based media utility to save public Instagram Reels, Stories, Photos, and Carousels in the resolution Instagram makes available.
             </p>
 
             <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-[var(--bg-surface-secondary)] border border-[var(--border-subtle)] text-[11px] text-[var(--text-secondary)] font-medium">
@@ -41,37 +41,37 @@ export function Footer() {
             </h3>
             <ul className="space-y-2 text-xs sm:text-sm">
               <li>
-                <Link href={`/${TOOLS.reels.slug}`} className="hover:text-[var(--text-primary)] transition-colors">
+                <Link prefetch={false} href={`/${TOOLS.reels.slug}`} className="hover:text-[var(--text-primary)] transition-colors">
                   Reels Downloader
                 </Link>
               </li>
               <li>
-                <Link href={`/${TOOLS.video.slug}`} className="hover:text-[var(--text-primary)] transition-colors">
+                <Link prefetch={false} href={`/${TOOLS.video.slug}`} className="hover:text-[var(--text-primary)] transition-colors">
                   Video Downloader
                 </Link>
               </li>
               <li>
-                <Link href={`/${TOOLS.post.slug}`} className="hover:text-[var(--text-primary)] transition-colors">
+                <Link prefetch={false} href={`/${TOOLS.post.slug}`} className="hover:text-[var(--text-primary)] transition-colors">
                   Photo Downloader
                 </Link>
               </li>
               <li>
-                <Link href={`/${TOOLS.carousel.slug}`} className="hover:text-[var(--text-primary)] transition-colors">
+                <Link prefetch={false} href={`/${TOOLS.carousel.slug}`} className="hover:text-[var(--text-primary)] transition-colors">
                   Carousel Downloader
                 </Link>
               </li>
               <li>
-                <Link href={`/${TOOLS.story.slug}`} className="hover:text-[var(--text-primary)] transition-colors">
+                <Link prefetch={false} href={`/${TOOLS.story.slug}`} className="hover:text-[var(--text-primary)] transition-colors">
                   Story Downloader
                 </Link>
               </li>
               <li>
-                <Link href={`/${TOOLS.profile.slug}`} className="hover:text-[var(--text-primary)] transition-colors">
+                <Link prefetch={false} href={`/${TOOLS.profile.slug}`} className="hover:text-[var(--text-primary)] transition-colors">
                   Profile Picture DP
                 </Link>
               </li>
               <li>
-                <Link href={`/${TOOLS.highlights.slug}`} className="hover:text-[var(--text-primary)] transition-colors">
+                <Link prefetch={false} href={`/${TOOLS.highlights.slug}`} className="hover:text-[var(--text-primary)] transition-colors">
                   Highlights Downloader
                 </Link>
               </li>
@@ -86,7 +86,7 @@ export function Footer() {
             <ul className="space-y-2 text-xs sm:text-sm">
               {LEGAL_PAGES.map((page) => (
                 <li key={page.slug}>
-                  <Link href={`/${page.slug}`} className="hover:text-[var(--text-primary)] transition-colors">
+                  <Link prefetch={false} href={`/${page.slug}`} className="hover:text-[var(--text-primary)] transition-colors">
                     {page.title}
                   </Link>
                 </li>
@@ -101,37 +101,37 @@ export function Footer() {
             </h3>
             <ul className="space-y-2 text-xs sm:text-sm">
               <li>
-                <Link href="/how-to-download-instagram" className="hover:text-[var(--text-primary)] transition-colors">
+                <Link prefetch={false} href="/how-to-download-instagram" className="hover:text-[var(--text-primary)] transition-colors">
                   How to Download
                 </Link>
               </li>
               <li>
-                <Link href="/instagram-share-link-downloader" className="hover:text-[var(--text-primary)] transition-colors">
+                <Link prefetch={false} href="/instagram-share-link-downloader" className="hover:text-[var(--text-primary)] transition-colors">
                   Share Link (/share/) Guide
                 </Link>
               </li>
               <li>
-                <Link href="/save-instagram-reels-to-iphone-camera-roll" className="hover:text-[var(--text-primary)] transition-colors">
+                <Link prefetch={false} href="/save-instagram-reels-to-iphone-camera-roll" className="hover:text-[var(--text-primary)] transition-colors">
                   Save Reels on iPhone
                 </Link>
               </li>
               <li>
-                <Link href="/save-instagram-reels-to-android-gallery" className="hover:text-[var(--text-primary)] transition-colors">
+                <Link prefetch={false} href="/save-instagram-reels-to-android-gallery" className="hover:text-[var(--text-primary)] transition-colors">
                   Save Reels on Android
                 </Link>
               </li>
               <li>
-                <Link href="/instagram-downloader-without-login" className="hover:text-[var(--text-primary)] transition-colors">
+                <Link prefetch={false} href="/instagram-downloader-without-login" className="hover:text-[var(--text-primary)] transition-colors">
                   No-Login Safety Guide
                 </Link>
               </li>
               <li>
-                <Link href="/contact" className="hover:text-[var(--text-primary)] transition-colors">
+                <Link prefetch={false} href="/contact" className="hover:text-[var(--text-primary)] transition-colors">
                   Contact Support
                 </Link>
               </li>
               <li>
-                <Link href="/dmca" className="hover:text-[var(--text-primary)] transition-colors">
+                <Link prefetch={false} href="/dmca" className="hover:text-[var(--text-primary)] transition-colors">
                   DMCA Takedown
                 </Link>
               </li>

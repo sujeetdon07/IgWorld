@@ -6,7 +6,6 @@ export const metadata = buildPageMetadata({
   title: TOOLS.highlights.title,
   description: TOOLS.highlights.metaDescription,
   path: `/${TOOLS.highlights.slug}`,
-  keywords: TOOLS.highlights.keywords,
 });
 
 export default function HighlightsDownloaderPage() {

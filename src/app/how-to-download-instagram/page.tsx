@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Breadcrumbs } from "@/components/seo/Breadcrumbs";
 import { FaqAccordion } from "@/components/seo/FaqAccordion";
-import { CONTENT_UPDATED, SITE_URL } from "@/lib/constants";
+import { GUIDE_PUBLISHED, SITE_URL } from "@/lib/constants";
 import { buildPageMetadata } from "@/lib/seo";
 
 const TITLE = "How to Download Instagram Reels, Posts, and Stories";
@@ -13,13 +13,6 @@ export const metadata = buildPageMetadata({
   description: DESCRIPTION,
   path: "/how-to-download-instagram",
   type: "article",
-  keywords: [
-    "how to download instagram reels",
-    "instagram share link downloader",
-    "save instagram reels to iphone camera roll",
-    "download instagram story without login",
-    "instagram link formats",
-  ],
 });
 
 const FAQS = [
@@ -56,8 +49,8 @@ const ARTICLE_LD = {
   headline: TITLE,
   description: DESCRIPTION,
   inLanguage: "en",
-  datePublished: CONTENT_UPDATED,
-  dateModified: CONTENT_UPDATED,
+  datePublished: GUIDE_PUBLISHED,
+  dateModified: GUIDE_PUBLISHED,
   mainEntityOfPage: `${SITE_URL}/how-to-download-instagram`,
   author: { "@id": `${SITE_URL}/#organization` },
   publisher: { "@id": `${SITE_URL}/#organization` },
@@ -99,7 +92,7 @@ export default function HowToDownloadInstagramPage() {
       <div className="max-w-[760px] mx-auto px-4 sm:px-6 space-y-8 text-sm sm:text-base leading-relaxed text-[var(--text-secondary)]">
         <header className="space-y-3">
           <p className="text-xs font-semibold uppercase tracking-wider text-[#e1306c]">
-            Updated {CONTENT_UPDATED}
+            Updated {GUIDE_PUBLISHED}
           </p>
           <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-[var(--text-primary)] leading-tight">
             How to download a public Instagram Reel, post, or story

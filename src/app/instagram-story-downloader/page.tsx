@@ -6,7 +6,6 @@ export const metadata = buildPageMetadata({
   title: TOOLS.story.title,
   description: TOOLS.story.metaDescription,
   path: `/${TOOLS.story.slug}`,
-  keywords: TOOLS.story.keywords,
 });
 
 export default function StoryDownloaderPage() {
@@ -21,7 +20,7 @@ export default function StoryDownloaderPage() {
             Save Public Instagram Stories Before They Expire in 24 Hours
           </h2>
           <p>
-            Instagram Stories automatically disappear 24 hours after posting unless pinned to Highlights. IgWorld lets you preview and save active public photo (JPG) and video (MP4) stories in your browser without signing into Instagram or appearing in the creator&apos;s viewer list.
+            Instagram Stories automatically disappear 24 hours after posting unless pinned to Highlights. IgWorld lets you preview and save active public photo (JPG) and video (MP4) stories in your browser without signing into Instagram.
           </p>
           <div className="p-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 text-sm space-y-2">
             <h4 className="font-bold flex items-center gap-2">

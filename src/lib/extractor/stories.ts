@@ -1,13 +1,13 @@
 import { ExtractedMediaData, MediaItem } from "../types/api";
 import { ParsedInstagramUrl } from "../security/sanitize";
 import { createInstagramError, InstagramExtractionError } from "./errors";
+import { providerStories } from "./publicProvider";
 import {
   fetchUserInfo,
   fetchUserInfoAnonymous,
   fetchReelsMedia,
   fetchReelsMediaAnonymous,
   fetchUserStoryFeedAnonymous,
-  fetchStoriesFromAggregator,
   parseInstagramApiItem,
   InstagramRawItem,
 } from "./directApi";
@@ -18,8 +18,7 @@ export type StoryExtractionResult =
 
 /**
  * Retrieves a public Instagram Story without an account session.
- * Logged-out story and highlight endpoints are tried first, then public
- * viewer pages. A personal sessionid is never sent.
+ * Only use Story items associated with the requested account.
  */
 export async function getStory(
   parsed: ParsedInstagramUrl,
@@ -45,236 +44,65 @@ export async function getStory(
     );
   }
 
-  const sessionResult = await trySessionExtraction(parsed, safeUrl, username);
-  if (sessionResult) return sessionResult;
+  const user = await fetchUserInfoAnonymous(username);
+  if (user?.is_private) {
+    return createInstagramError("CONTENT_PRIVATE", `@${username} is a private account.`, undefined, "story");
+  }
 
-  const anonymousResult = await tryAnonymousExtraction(parsed, safeUrl, username);
-  if (anonymousResult) return anonymousResult;
+  let previousError: InstagramExtractionError | undefined;
+  const userId = String(user?.pk || user?.id || "");
+  if (user && /^\d+$/.test(userId)) {
+    const reels = await fetchReelsMediaAnonymous([userId], true);
+    const tray = reels?.[userId];
+    if (tray?.user?.is_private) return createInstagramError("CONTENT_PRIVATE", undefined, undefined, "story");
+    const result = processStoryItems(tray?.items, parsed, safeUrl, username, tray?.user || user);
+    if (result?.success) return result;
 
-  // ─── STRATEGY 3: Third-Party Free Aggregator Services ──────────────────────
-  const aggregatorResult = await tryAggregatorExtraction(parsed, safeUrl, username);
-  if (aggregatorResult) return aggregatorResult;
+    const feed = await fetchUserStoryFeedAnonymous(userId);
+    const fallback = processStoryItems(feed, parsed, safeUrl, username, user);
+    if (fallback?.success) return fallback;
+    previousError = result || fallback || undefined;
+  }
 
-  // All strategies exhausted — provide helpful guidance
+  const extra = await providerStories(username);
+  const providerResult = processStoryItems(extra, parsed, safeUrl, username, extra[0]?.user || { username });
+  if (providerResult?.success) return providerResult;
+
+  // Only an explicitly public profile can use the optional configured lookup.
+  const configuredUser = await fetchUserInfo(username);
+  if (configuredUser?.is_private) return createInstagramError("CONTENT_PRIVATE", undefined, undefined, "story");
+  const configuredId = String(configuredUser?.pk || configuredUser?.id || "");
+  if (configuredUser?.is_private === false && /^\d+$/.test(configuredId)) {
+    const reels = await fetchReelsMedia([configuredId]);
+    const result = processStoryItems(reels?.[configuredId]?.items, parsed, safeUrl, username, configuredUser);
+    if (result) return result;
+  }
+
+  if (previousError) return previousError;
+  // Viewer HTML may contain avatars or ads with no associated Story ID.
+  // Never substitute those images for a requested Story.
   return createInstagramError(
     "CONTENT_UNAVAILABLE",
-    "Instagram is not sending this account's current Story file on the public page.",
-    "The Profile DP tab still saves the public profile photo. A current Story disappears 24 hours after it is posted. Saved Highlights stay on the Highlights tab.",
+    `Instagram did not return an active public Story for @${username}.`,
+    "Check that the Story is still live and visible without signing in. If it was saved to Highlights, paste the Highlight link instead.",
     "story"
   );
 }
 
-async function trySessionExtraction(
-  parsed: ParsedInstagramUrl,
-  safeUrl: string,
-  username: string
-): Promise<StoryExtractionResult | null> {
-  try {
-    const userInfo = await fetchUserInfo(username);
-    if (!userInfo) return null;
-
-    if (userInfo.is_private === true) {
-      return createInstagramError(
-        "CONTENT_PRIVATE",
-        `@${username} is a private account.`,
-        "Stories from private accounts cannot be retrieved without authorized permission.",
-        "story"
-      );
-    }
-
-    const userId = userInfo.id || userInfo.pk;
-    if (!userId) return null;
-
-    const reels = await fetchReelsMedia([userId.toString()]);
-    if (!reels) return null;
-
-    return processReelsResponse(reels, userId.toString(), parsed, safeUrl, username, userInfo);
-  } catch {
-    return null;
-  }
-}
-
-// ─── Logged-out story extraction ─────────────────────────────────────────────
-
-async function tryAnonymousExtraction(
-  parsed: ParsedInstagramUrl,
-  safeUrl: string,
-  username: string
-): Promise<StoryExtractionResult | null> {
-  try {
-    // Resolve user info anonymously
-    const userInfo = await fetchUserInfoAnonymous(username);
-    if (!userInfo) return null;
-
-    if (userInfo.is_private === true) {
-      return createInstagramError(
-        "CONTENT_PRIVATE",
-        `@${username} is a private account.`,
-        "Stories from private accounts cannot be retrieved without authorized permission.",
-        "story"
-      );
-    }
-
-    const userId = userInfo.id || userInfo.pk;
-    if (!userId) return null;
-
-    // Sub-strategy A: Try reels_media endpoint anonymously
-    const reels = await fetchReelsMediaAnonymous([userId.toString()]);
-    const reelsResult = processReelsResponse(reels, userId.toString(), parsed, safeUrl, username, userInfo);
-    if (reelsResult && reelsResult.success) return reelsResult;
-
-    // Sub-strategy B: Try dedicated user story feed endpoint
-    const storyItems = await fetchUserStoryFeedAnonymous(userId.toString());
-    if (storyItems && storyItems.length > 0) {
-      let targetItems = storyItems;
-
-      // If specific story ID was requested, find that item
-      if (parsed.storyId) {
-        const matched = storyItems.find(
-          (it) =>
-            it.pk?.toString() === parsed.storyId ||
-            it.id?.toString().startsWith(parsed.storyId!)
-        );
-        if (matched) targetItems = [matched];
-        else return null; // Specific story not found
-      }
-
-      const mediaItems: MediaItem[] = [];
-      for (const item of targetItems) {
-        const parsedItem = parseInstagramApiItem(item, parsed.storyId || username);
-        if (parsedItem) mediaItems.push(parsedItem);
-      }
-
-      if (mediaItems.length > 0) {
-        const primaryType = mediaItems.length > 1 ? "carousel" : mediaItems[0].type;
-        return {
-          success: true,
-          data: {
-            id: parsed.storyId || `story_${username}`,
-            shortcode: parsed.storyId || username,
-            type: primaryType,
-            isReel: false,
-            caption: `Instagram Story by @${username}`,
-            author: {
-              username,
-              fullName: userInfo.full_name,
-              avatarUrl: userInfo.profile_pic_url_hd || userInfo.profile_pic_url,
-              isVerified: userInfo.is_verified,
-            },
-            media: mediaItems,
-            sourceUrl: safeUrl,
-            timestamp: targetItems[0]?.taken_at || Math.floor(Date.now() / 1000),
-          },
-        };
-      }
-    }
-
-    return null;
-  } catch {
-    return null;
-  }
-}
-
-// ─── Strategy 3: Third-Party Aggregator Extraction ───────────────────────────
-
-async function tryAggregatorExtraction(
-  parsed: ParsedInstagramUrl,
-  safeUrl: string,
-  username: string
-): Promise<StoryExtractionResult | null> {
-  try {
-    const aggregatorData = await fetchStoriesFromAggregator(username, parsed.storyId);
-    if (!aggregatorData || aggregatorData.items.length === 0) return null;
-
-    const mediaItems: MediaItem[] = aggregatorData.items.map((item, idx) => {
-      const ext = item.type === "video" ? "mp4" : "jpg";
-      const itemId = parsed.storyId || `${username}_story_${idx + 1}`;
-      const hasImage = item.type === "video" && Boolean(item.thumbnail);
-      const imageDownloadUrl = hasImage && item.thumbnail
-        ? `/api/v1/stream?url=${encodeURIComponent(item.thumbnail)}&type=jpg&filename=${encodeURIComponent(`instagram_story_${itemId}_photo.jpg`)}`
-        : undefined;
-
-      return {
-        id: itemId,
-        type: item.type,
-        thumbnailUrl: item.thumbnail || item.url,
-        downloadUrl: `/api/v1/stream?url=${encodeURIComponent(item.url)}&type=${ext}&filename=instagram_story_${itemId}.${ext}`,
-        directUrl: item.url,
-        extension: ext,
-        quality: item.type === "video" ? "1080p Full HD" : "Original High Resolution",
-        imageUrl: hasImage ? item.thumbnail : undefined,
-        imageDownloadUrl,
-        hasAudioTrack: item.type === "video",
-      };
-    });
-
-    const primaryType = mediaItems.length > 1 ? "carousel" : mediaItems[0].type;
-
-    return {
-      success: true,
-      data: {
-        id: parsed.storyId || `story_${username}`,
-        shortcode: parsed.storyId || username,
-        type: primaryType,
-        isReel: false,
-        caption: `Instagram Story by @${username}`,
-        author: {
-          username: aggregatorData.username || username,
-          fullName: aggregatorData.fullName,
-          avatarUrl: aggregatorData.profilePicUrl,
-        },
-        media: mediaItems,
-        sourceUrl: safeUrl,
-        timestamp: Math.floor(Date.now() / 1000),
-      },
-    };
-  } catch {
-    return null;
-  }
-}
-
-// ─── Shared reels response processor ─────────────────────────────────────────
-
-function processReelsResponse(
-  reels: Record<string, { items?: InstagramRawItem[]; user?: InstagramRawItem["user"]; title?: string; created_at?: number }> | null,
-  userId: string,
+function processStoryItems(
+  items: InstagramRawItem[] | undefined | null,
   parsed: ParsedInstagramUrl,
   safeUrl: string,
   username: string,
   userInfo: NonNullable<InstagramRawItem["user"]>
 ): StoryExtractionResult | null {
-  const userReel = reels?.[userId];
-
-  if (!userReel || !userReel.items || userReel.items.length === 0) {
-    // Return specific "expired" error only if we know the user exists but has no stories
-    return createInstagramError(
-      "STORY_EXPIRED",
-      `@${username} currently has no active Stories, or this Story has expired.`,
-      "Stories automatically disappear after 24 hours. Check if the creator has posted recently.",
-      "story"
-    );
-  }
-
-  const rawItems: InstagramRawItem[] = userReel.items || [];
-  let targetItems = rawItems;
-
-  // If specific story ID was requested, find that item
-  if (parsed.storyId) {
-    const matched = rawItems.find(
-      (it: InstagramRawItem) =>
-        it.pk?.toString() === parsed.storyId ||
-        it.id?.toString().startsWith(parsed.storyId!)
-    );
-    if (!matched) {
-      return createInstagramError(
-        "STORY_EXPIRED",
-        "The requested Story has expired or was removed by the creator.",
-        "Instagram Stories are available for 24 hours from publication.",
-        "story"
-      );
-    }
-    targetItems = [matched];
-  }
+  if (!items?.length) return null;
+  if (userInfo.username && userInfo.username.toLowerCase() !== username.toLowerCase()) return null;
+  const targetItems = items.filter(item => {
+    if (item.user?.is_private || (item.user?.username && item.user.username.toLowerCase() !== username.toLowerCase())) return false;
+    return !parsed.storyId || [item.pk, item.id].some(id => String(id ?? "").split("_")[0] === parsed.storyId);
+  });
+  if (!targetItems.length) return createInstagramError("STORY_NOT_FOUND", undefined, undefined, "story");
 
   // Convert items to MediaItem
   const mediaItems: MediaItem[] = [];
@@ -294,19 +122,17 @@ function processReelsResponse(
     );
   }
 
-  const primaryType = mediaItems.length > 1 ? "carousel" : mediaItems[0].type;
-
   return {
     success: true,
     data: {
       id: parsed.storyId || `story_${username}`,
       shortcode: parsed.storyId || username,
-      type: primaryType,
+      type: "story",
       isReel: false,
       caption: `Instagram Story by @${username}`,
       author: {
         username,
-        fullName: userInfo.full_name || userReel.user?.full_name,
+        fullName: userInfo.full_name,
         avatarUrl: userInfo.profile_pic_url_hd || userInfo.profile_pic_url,
         isVerified: userInfo.is_verified,
       },

@@ -77,6 +77,7 @@ export type ExtractionErrorCode =
 export interface DownloadApiErrorResponse {
   success: false;
   type?: ToolType;
+  storyUrl?: string;
   error: {
     code: ExtractionErrorCode;
     message: string;
@@ -96,7 +97,6 @@ export interface ToolDefinition {
   h1: string;
   subtitle: string;
   iconName: string;
-  keywords: string[];
   placeholder: string;
   features: { title: string; description: string; icon: string }[];
   howToSteps: { step: number; title: string; instruction: string }[];

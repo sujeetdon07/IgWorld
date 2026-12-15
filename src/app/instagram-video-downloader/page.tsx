@@ -6,7 +6,6 @@ export const metadata = buildPageMetadata({
   title: TOOLS.video.title,
   description: TOOLS.video.metaDescription,
   path: `/${TOOLS.video.slug}`,
-  keywords: TOOLS.video.keywords,
 });
 
 export default function VideoDownloaderPage() {

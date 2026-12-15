@@ -2,7 +2,7 @@ import Link from "next/link";
 import { DownloaderForm } from "@/components/downloader/DownloaderForm";
 import { Breadcrumbs } from "@/components/seo/Breadcrumbs";
 import { FaqAccordion } from "@/components/seo/FaqAccordion";
-import { CONTENT_UPDATED, SITE_URL } from "@/lib/constants";
+import { CONTENT_UPDATED, GUIDE_PUBLISHED, SITE_URL } from "@/lib/constants";
 import { buildPageMetadata } from "@/lib/seo";
 
 const TITLE = "Instagram Downloader Without Login — Safe Browser Tool for Public Media";
@@ -13,13 +13,6 @@ export const metadata = buildPageMetadata({
   title: TITLE,
   description: DESCRIPTION,
   path: "/instagram-downloader-without-login",
-  keywords: [
-    "instagram downloader without login",
-    "download instagram video no login",
-    "safe instagram downloader",
-    "instagram downloader no account",
-    "is instagram downloader safe",
-  ],
 });
 
 const FAQS = [
@@ -51,7 +44,7 @@ const ARTICLE_LD = {
   headline: TITLE,
   description: DESCRIPTION,
   inLanguage: "en",
-  datePublished: CONTENT_UPDATED,
+  datePublished: GUIDE_PUBLISHED,
   dateModified: CONTENT_UPDATED,
   mainEntityOfPage: `${SITE_URL}/instagram-downloader-without-login`,
   author: { "@id": `${SITE_URL}/#organization` },
@@ -126,7 +119,7 @@ export default function DownloaderWithoutLoginPage() {
                   ["Public Reels & Videos", "Supported", "MP4 stream up to 300 MB"],
                   ["Public Photos & Posts", "Supported", "Original published JPG"],
                   ["Public Carousels", "Supported", "All slides exposed in public payload"],
-                  ["Public Profile DP", "Supported", "Up to 1080×1080 when exposed"],
+                  ["Public Profile DP", "Supported", "HD when available"],
                   ["Public Stories & Highlights", "Best-effort", "Depends on Instagram public endpoints (24h limit for Stories)"],
                   ["Private Accounts", "Not supported", "Blocked to respect account privacy"],
                 ].map(([content, support, notes]) => (

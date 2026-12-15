@@ -2,7 +2,7 @@ import Link from "next/link";
 import { DownloaderForm } from "@/components/downloader/DownloaderForm";
 import { Breadcrumbs } from "@/components/seo/Breadcrumbs";
 import { FaqAccordion } from "@/components/seo/FaqAccordion";
-import { CONTENT_UPDATED, SITE_URL } from "@/lib/constants";
+import { GUIDE_PUBLISHED, SITE_URL } from "@/lib/constants";
 import { buildPageMetadata } from "@/lib/seo";
 
 const TITLE = "How to Save Instagram Reels to iPhone Camera Roll Without an App";
@@ -13,13 +13,6 @@ export const metadata = buildPageMetadata({
   title: TITLE,
   description: DESCRIPTION,
   path: "/save-instagram-reels-to-iphone-camera-roll",
-  keywords: [
-    "save instagram reels to iphone camera roll",
-    "download instagram reels on iphone without app",
-    "how to save ig reel to photos ios",
-    "iphone safari instagram downloader",
-    "save instagram video to camera roll",
-  ],
 });
 
 const FAQS = [
@@ -51,8 +44,8 @@ const ARTICLE_LD = {
   headline: TITLE,
   description: DESCRIPTION,
   inLanguage: "en",
-  datePublished: CONTENT_UPDATED,
-  dateModified: CONTENT_UPDATED,
+  datePublished: GUIDE_PUBLISHED,
+  dateModified: GUIDE_PUBLISHED,
   mainEntityOfPage: `${SITE_URL}/save-instagram-reels-to-iphone-camera-roll`,
   author: { "@id": `${SITE_URL}/#organization` },
   publisher: { "@id": `${SITE_URL}/#organization` },
@@ -121,7 +114,7 @@ export default function SaveReelsIphonePage() {
 
       <section className="px-4 sm:px-6 text-center max-w-[860px] mx-auto space-y-4">
         <p className="text-xs font-semibold uppercase tracking-wider text-[#e1306c]">
-          iOS Safari Guide • Updated {CONTENT_UPDATED}
+          iOS Safari Guide • Updated {GUIDE_PUBLISHED}
         </p>
         <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-[var(--text-primary)] leading-tight">
           Save Instagram Reels to <span className="gradient-text-insta">iPhone Camera Roll</span>

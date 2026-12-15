@@ -98,12 +98,16 @@ export async function GET(request: NextRequest) {
       upstreamRes.headers.get("content-type") ||
       (requestedType === "mp4" ? "video/mp4" : "image/jpeg");
 
-    const isVideo = contentType.startsWith("video/") || requestedType === "mp4";
-    const expectedExt = isVideo
-      ? ".mp4"
-      : contentType.includes("webp")
-        ? ".webp"
-        : ".jpg";
+    // A 200 login page or CDN error must never be saved as an MP4 or photo.
+    const mime = contentType.split(";")[0].trim().toLowerCase();
+    const wantsVideo = requestedType === "mp4";
+    if (mime !== "application/octet-stream" && !(wantsVideo ? mime.startsWith("video/") : /^image\/(jpeg|png|webp|avif|gif)$/.test(mime))) {
+      void upstreamRes.body.cancel().catch(() => {});
+      return NextResponse.json({ error: "Media unavailable. Refresh the Instagram link and try again." },
+        { status: 502, headers: corsHeaders });
+    }
+    const isVideo = wantsVideo;
+    const expectedExt = isVideo ? ".mp4" : /^image\/(webp|png|avif|gif)$/.test(mime) ? "." + mime.slice(6) : ".jpg";
 
     const cleanBase = rawFilename
       .replace(/[^a-zA-Z0-9._-]/g, "_")

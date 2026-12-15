@@ -36,6 +36,13 @@ export function ResultCard({ data, onReset }: ResultCardProps) {
 
   const isCarousel = data.type === "carousel" || data.media.length > 1;
   const primaryMedia = data.media[0];
+  const [dimensions, setDimensions] = useState<{ source: string; width: number; height: number }>();
+  const measured = dimensions?.source === primaryMedia.directUrl ? dimensions : undefined;
+  const pixels = measured ? `${measured.width} × ${measured.height} px` : undefined;
+  function measureImage({ currentTarget }: React.SyntheticEvent<HTMLImageElement>) {
+    setIsImgLoading(false);
+    setDimensions({ source: primaryMedia.directUrl, width: currentTarget.naturalWidth, height: currentTarget.naturalHeight });
+  }
   const cleanUsername = (data.author.username || "instagram_user")
     .replace(/^[@"“”]+/, "")
     .replace(/["“”]+$/, "")
@@ -45,7 +52,7 @@ export function ResultCard({ data, onReset }: ResultCardProps) {
     : "";
 
   const directImageUrl = primaryMedia.imageUrl || primaryMedia.directUrl || primaryMedia.thumbnailUrl;
-  const streamPreviewUrl = `/api/v1/stream?url=${encodeURIComponent(directImageUrl)}&type=${primaryMedia.extension || "jpg"}&preview=true`;
+  const streamPreviewUrl = `/api/v1/stream?url=${encodeURIComponent(directImageUrl)}&type=jpg&preview=true`;
 
   const [useFallbackPreview, setUseFallbackPreview] = useState(false);
   const [useFallbackAvatar, setUseFallbackAvatar] = useState(false);
@@ -74,7 +81,7 @@ export function ResultCard({ data, onReset }: ResultCardProps) {
 
   const downloadFilename =
     data.type === "profile"
-      ? `${cleanUsername || data.shortcode}_profile_${primaryMedia.width || 1080}x${primaryMedia.height || 1080}.jpg`
+      ? `${cleanUsername || data.shortcode}_profile.jpg`
       : data.type === "story"
         ? `instagram_story_${data.shortcode}.${primaryMedia.extension}`
         : data.type === "highlights"
@@ -189,6 +196,11 @@ export function ResultCard({ data, onReset }: ResultCardProps) {
               controls
               playsInline
               preload="metadata"
+              onLoadedMetadata={({ currentTarget }) => {
+                if (currentTarget.videoWidth) {
+                  setDimensions({ source: primaryMedia.directUrl, width: currentTarget.videoWidth, height: currentTarget.videoHeight });
+                }
+              }}
               onError={(e) => {
                 const target = e.currentTarget;
                 if (target.dataset.streamFallback) return;
@@ -203,7 +215,7 @@ export function ResultCard({ data, onReset }: ResultCardProps) {
             {/* Tech Specs Badges */}
             <div className="flex flex-wrap items-center gap-1.5 text-xs text-[var(--text-muted)]">
               <span className="px-2.5 py-1 rounded-md bg-[var(--bg-surface-secondary)] border border-[var(--border-subtle)] font-mono text-[var(--text-secondary)] text-xs">
-                {primaryMedia.quality || (data.type === "story" ? "1080p Story" : "1080p Full HD")}
+                {pixels || "MP4"}
               </span>
               <span className="px-2.5 py-1 rounded-md bg-[var(--bg-surface-secondary)] border border-[var(--border-subtle)] font-mono text-[var(--text-secondary)] text-xs">
                 MP4 Video
@@ -321,7 +333,7 @@ export function ResultCard({ data, onReset }: ResultCardProps) {
                   alt={`Original profile photo of @${cleanUsername}`}
                   decoding="async"
                   referrerPolicy="no-referrer"
-                  onLoad={() => setIsImgLoading(false)}
+                  onLoad={measureImage}
                   onError={handleImageError}
                   className="max-h-[440px] w-auto aspect-square object-contain rounded-lg border border-[var(--border-subtle)] transition-all duration-200"
                 />
@@ -331,7 +343,7 @@ export function ResultCard({ data, onReset }: ResultCardProps) {
                   alt={`Circle profile avatar of @${cleanUsername}`}
                   decoding="async"
                   referrerPolicy="no-referrer"
-                  onLoad={() => setIsImgLoading(false)}
+                  onLoad={measureImage}
                   onError={handleImageError}
                   className="w-44 h-44 sm:w-56 sm:h-56 rounded-full object-cover border-2 border-[var(--border-hover)] shadow-sm transition-all duration-200"
                 />
@@ -342,7 +354,7 @@ export function ResultCard({ data, onReset }: ResultCardProps) {
                 alt="Instagram media content preview"
                 decoding="async"
                 referrerPolicy="no-referrer"
-                onLoad={() => setIsImgLoading(false)}
+                onLoad={measureImage}
                 onError={handleImageError}
                 className="w-full max-h-[460px] object-contain rounded-lg transition-all duration-200"
               />
@@ -350,7 +362,7 @@ export function ResultCard({ data, onReset }: ResultCardProps) {
 
             {/* Quality and Format Badge */}
             <div className="absolute bottom-2.5 right-2.5 px-2.5 py-0.5 rounded-md bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[11px] font-mono text-[var(--text-secondary)] shadow-xs z-20">
-              {primaryMedia.quality || "Original HD JPG"}
+              {pixels || "JPG"}
             </div>
           </div>
 
@@ -360,10 +372,10 @@ export function ResultCard({ data, onReset }: ResultCardProps) {
               {data.type === "profile" ? (
                 <>
                   <span className="px-2.5 py-1 rounded-md bg-[var(--bg-surface-secondary)] border border-[var(--border-subtle)] font-mono text-[var(--text-secondary)] text-xs">
-                    {primaryMedia.width || 1080} × {primaryMedia.height || 1080} px
+                    {pixels || "Size unavailable"}
                   </span>
                   <span className="px-2.5 py-1 rounded-md bg-[var(--bg-surface-secondary)] border border-[var(--border-subtle)] font-mono text-[var(--text-secondary)] text-xs">
-                    1:1 Ratio
+                    {measured && measured.width < 640 ? "Small image supplied by Instagram" : "Source image"}
                   </span>
                   {primaryMedia.formattedSize && (
                     <span className="px-2.5 py-1 rounded-md bg-[var(--bg-surface-secondary)] text-[var(--text-muted)] font-mono text-xs">
@@ -374,10 +386,10 @@ export function ResultCard({ data, onReset }: ResultCardProps) {
               ) : (
                 <>
                   <span className="px-2.5 py-1 rounded-md bg-[var(--bg-surface-secondary)] border border-[var(--border-subtle)] font-mono text-[var(--text-secondary)] text-xs">
-                    {primaryMedia.quality || "1080p Photo"}
+                    {pixels || "JPG"}
                   </span>
                   <span className="px-2.5 py-1 rounded-md bg-[var(--bg-surface-secondary)] border border-[var(--border-subtle)] font-mono text-[var(--text-secondary)] text-xs">
-                    JPG Lossless
+                    Photo
                   </span>
                   {primaryMedia.formattedSize && (
                     <span className="px-2.5 py-1 rounded-md bg-[var(--bg-surface-secondary)] text-[var(--text-muted)] font-mono text-xs">
@@ -397,7 +409,7 @@ export function ResultCard({ data, onReset }: ResultCardProps) {
                 <ArrowDownToLine className="w-4 h-4 stroke-[2]" />
                 <span>
                   {data.type === "profile"
-                    ? `${(primaryMedia.width || 0) >= 640 ? "Save HD" : "Save Photo"} (${primaryMedia.width || 150}×${primaryMedia.height || 150})`
+                    ? "Save Photo"
                     : data.type === "story"
                       ? "Download Story Photo"
                       : data.type === "highlights"
@@ -415,7 +427,7 @@ export function ResultCard({ data, onReset }: ResultCardProps) {
                   title="Open full size image in a new tab"
                 >
                   <ExternalLink className="w-3.5 h-3.5 stroke-[1.8]" />
-                  <span>{(primaryMedia.width || 0) >= 640 ? "Open HD" : "Open Full"}</span>
+                  <span>Open Full</span>
                 </a>
               )}
             </div>

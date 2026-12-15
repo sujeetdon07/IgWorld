@@ -26,22 +26,22 @@ import { CONTENT_UPDATED, TOOLS, SITE_URL, VIDOVISTA_APP } from "@/lib/constants
 import { buildPageMetadata } from "@/lib/seo";
 
 export const metadata = buildPageMetadata({
-  title: "Instagram Downloader — Save Public Reels, Videos, Photos & Stories | IgWorld",
+  title: "Instagram Downloader – Reels, Posts & Stories | IgWorld",
   description:
-    "Free no-login Instagram downloader (IG & Insta video saver) for public Reels MP4 with audio, HD photos, multi-photo carousels, stories, highlights, and profile pictures (DP). Supports instagram.com/share/ links.",
+    "Download public Instagram Reels, posts, carousel photos and videos, Stories, Highlights and full-size profile pictures. Free to use without logging in.",
   path: "/",
   absoluteTitle: true,
-  keywords: [
-    "instagram downloader",
-    "download instagram reels",
-    "instagram video downloader",
-    "instagram story downloader",
-    "instagram carousel downloader",
-    "instagram profile picture downloader",
-  ],
 });
 
 const HOME_FAQS = [
+  {
+    question: "Can I download Instagram photos and Reels in full resolution?",
+    answer: "IgWorld saves the available file without resizing or re-encoding it. Instagram may compress uploads or serve a smaller version. Check the saved file’s details for its pixel dimensions. A 1080p or 4K original cannot be recovered from a smaller copy.",
+  },
+  {
+    question: "Can I download my Instagram archive here?",
+    answer: "Your archive is private. Open Archive in your Instagram profile menu to find past Stories, or use Accounts Center to export your information. IgWorld can save a past Story if it is still available in a public Highlight.",
+  },
   {
     question: "Is IgWorld free and safe to use without logging in?",
     answer:
@@ -70,7 +70,7 @@ const HOME_FAQS = [
   {
     question: "Are Reels and videos downloaded with audio and without a watermark?",
     answer:
-      "Yes. IgWorld proxies the original MP4 container served by Instagram's CDN (up to 300 MB per file), preserving the published resolution and audio track without adding an IgWorld watermark.",
+      "IgWorld adds no watermark and keeps any audio in the public MP4. A silent file will stay silent.",
   },
   {
     question: "Can IgWorld download posts or stories from private Instagram accounts?",
@@ -88,7 +88,7 @@ const EXPLORE_TOOLS = [
   {
     tool: TOOLS.reels,
     icon: Film,
-    desc: "Save public Instagram Reels as MP4 files with original audio.",
+    desc: "Save public Instagram Reels as MP4 files with audio when available.",
   },
   {
     tool: TOOLS.video,
@@ -158,8 +158,6 @@ const JSON_LD_DATA = {
         "No Instagram login or browser extension required",
         "HTTP byte-range streaming up to 300 MB per file",
       ],
-      keywords:
-        "instagram downloader, ig downloader, insta video downloader, download instagram reels with audio, ig story saver, insta dp downloader, instagram carousel downloader",
       description:
         "Free browser-based Instagram downloader for public Reels, videos, photos, carousels, stories, highlights, and profile pictures. Supports /share/ links with no login required.",
     },
@@ -208,7 +206,7 @@ const EXPLORE_TOOL_META: Record<string, { bg: string; text: string; border: stri
   post: { bg: "bg-[#06b6d4]/10", text: "text-[#06b6d4]", border: "hover:border-[#06b6d4]/40", glow: "hover:shadow-[0_10px_30px_rgba(6,182,212,0.15)]", badge: "HD Photos" },
   carousel: { bg: "bg-[#a855f7]/10", text: "text-[#a855f7]", border: "hover:border-[#a855f7]/40", glow: "hover:shadow-[0_10px_30px_rgba(168,85,247,0.15)]", badge: "Slides & Albums" },
   story: { bg: "bg-[#f97316]/10", text: "text-[#f97316]", border: "hover:border-[#f97316]/40", glow: "hover:shadow-[0_10px_30px_rgba(249,115,22,0.15)]", badge: "24h Stories" },
-  highlights: { bg: "bg-[#eab308]/10", text: "text-[#eab308]", border: "hover:border-[#eab308]/40", glow: "hover:shadow-[0_10px_30px_rgba(234,179,8,0.15)]", badge: "Archive" },
+  highlights: { bg: "bg-[#eab308]/10", text: "text-[#eab308]", border: "hover:border-[#eab308]/40", glow: "hover:shadow-[0_10px_30px_rgba(234,179,8,0.15)]", badge: "Highlights" },
   profile: { bg: "bg-[#10b981]/10", text: "text-[#10b981]", border: "hover:border-[#10b981]/40", glow: "hover:shadow-[0_10px_30px_rgba(16,185,129,0.15)]", badge: "Full DP" },
   igtv: { bg: "bg-[#ec4899]/10", text: "text-[#ec4899]", border: "hover:border-[#ec4899]/40", glow: "hover:shadow-[0_10px_30px_rgba(236,72,153,0.15)]", badge: "Series" },
 };
@@ -236,18 +234,18 @@ export default function HomePage() {
             </span>
             <span className="font-bold text-[var(--text-primary)]">IgWorld</span>
             <span className="text-[var(--text-muted)]">•</span>
-            <span className="text-[#e1306c] font-bold">Original Quality</span>
+            <span className="text-[#e1306c] font-bold">No added watermark</span>
             <span className="text-[var(--text-muted)] hidden xs:inline">•</span>
             <span className="hidden xs:inline">Zero Login</span>
           </div>
 
           <h1 className="text-[28px] sm:text-5xl font-extrabold tracking-tight text-[var(--text-primary)] leading-[1.15]">
-            Download Instagram{" "}
+            Instagram Downloader for{" "}
             <span className="gradient-text-insta">Videos, Reels</span> &amp; Photos
           </h1>
 
           <p className="mt-3 sm:mt-4 text-xs sm:text-[15px] text-[var(--text-secondary)] max-w-3xl mx-auto leading-relaxed">
-            Save public Instagram <strong className="font-semibold text-[var(--text-primary)]">Reels with original audio</strong>, <strong className="font-semibold text-[var(--text-primary)]">HD photos</strong>, <strong className="font-semibold text-[var(--text-primary)]">carousel slides</strong>, <strong className="font-semibold text-[var(--text-primary)]">24-hour Stories</strong>, <strong className="font-semibold text-[var(--text-primary)]">Highlights</strong>, and <strong className="font-semibold text-[var(--text-primary)]">full-size Profile Pictures (DP)</strong> in the original MP4 or JPG quality—with zero watermarks, apps, or login. Paste any public link, <code className="px-1.5 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--text-primary)] text-[11px] sm:text-xs border border-[var(--border-subtle)]">instagram.com/share/</code> link, or <code className="px-1.5 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--text-primary)] text-[11px] sm:text-xs border border-[var(--border-subtle)]">@username</code> below.
+            Paste a public Instagram link to download Reels, posts, carousels, Stories or Highlights. For a full-size profile picture, enter an @username.
           </p>
         </div>
 
@@ -299,16 +297,20 @@ export default function HomePage() {
           What can you download from Instagram with IgWorld?
         </h2>
         <p>
-          IgWorld is a fast, browser-based IG downloader (also used as an Insta video saver, story saver, and Insta DP viewer) that saves publicly accessible Instagram media in the same MP4 or JPG format Instagram published, up to 300 MB per file, without watermarks or account sign-in. Share redirects (<code className="px-1 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--text-primary)]">/share/reel/</code>, <code className="px-1 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--text-primary)]">/share/p/</code>) are resolved automatically, and tracking parameters such as <code className="px-1 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--text-primary)]">igsh</code> are ignored. Updated {CONTENT_UPDATED}. Read the{" "}
-          <Link href="/how-to-download-instagram" className="text-[#e1306c] font-semibold hover:underline">
+          IgWorld saves the MP4 or JPG that Instagram makes public, up to 300 MB per file. It follows Instagram share links automatically. Read the{" "}
+          <Link prefetch={false} href="/instagram-archive-download" className="text-[#e1306c] font-semibold hover:underline">
+            Instagram archive guide
+          </Link>
+          ,{" "}
+          <Link prefetch={false} href="/how-to-download-instagram" className="text-[#e1306c] font-semibold hover:underline">
             Instagram link formats &amp; download guide
           </Link>
           ,{" "}
-          <Link href="/instagram-share-link-downloader" className="text-[#e1306c] font-semibold hover:underline">
+          <Link prefetch={false} href="/instagram-share-link-downloader" className="text-[#e1306c] font-semibold hover:underline">
             /share/ link guide
           </Link>
           , or{" "}
-          <Link href="/save-instagram-reels-to-iphone-camera-roll" className="text-[#e1306c] font-semibold hover:underline">
+          <Link prefetch={false} href="/save-instagram-reels-to-iphone-camera-roll" className="text-[#e1306c] font-semibold hover:underline">
             iPhone Camera Roll guide
           </Link>
           .
@@ -332,7 +334,7 @@ export default function HomePage() {
                 ["Carousel Album", "/p/CODE (multi-slide)", "JPG & MP4 per slide", "Public accounts"],
                 ["Story", "/stories/username/ or /stories/username/ID", "MP4 or JPG", "Public, active 24h"],
                 ["Highlight", "/stories/highlights/ID or /s/TOKEN", "MP4 or JPG", "Public profiles"],
-                ["Profile Picture (DP)", "@username or instagram.com/username/", "JPG (up to 1080×1080)", "Public profiles"],
+                ["Profile Picture (DP)", "@username or instagram.com/username/", "JPG (HD if available)", "Public profiles"],
                 ["Private Account", "Any private profile or follower-only link", "Not supported", "Blocked by design"],
               ].map(([format, link, file, availability]) => (
                 <tr key={format} className="border-t border-[var(--border-subtle)] hover:bg-[var(--bg-subtle)]/50 transition-colors">
@@ -438,7 +440,7 @@ export default function HomePage() {
             };
 
             return (
-              <Link
+              <Link prefetch={false}
                 key={item.tool.id}
                 href={`/${item.tool.slug}`}
                 className={`colorful-card p-5 flex flex-col justify-between group transition-all ${meta.border} ${meta.glow}`}
@@ -550,9 +552,9 @@ export default function HomePage() {
             </div>
             <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
               On <strong>iPhone/iPad (Safari)</strong>, files save into the <strong>Files</strong> app under Downloads; open the video, tap Share, and select <strong>Save Video</strong> to move it to Photos. On <strong>Android</strong>, Chrome saves the MP4 to <strong>Downloads</strong>; share it into Photos or Gallery. The full steps are in the{" "}
-              <Link href="/save-instagram-reels-to-android-gallery" className="text-[#e1306c] font-semibold hover:underline">Android gallery guide</Link>
+              <Link prefetch={false} href="/save-instagram-reels-to-android-gallery" className="text-[#e1306c] font-semibold hover:underline">Android gallery guide</Link>
               {" "}and the{" "}
-              <Link href="/save-instagram-reels-to-iphone-camera-roll" className="text-[#e1306c] font-semibold hover:underline">iPhone Camera Roll guide</Link>.
+              <Link prefetch={false} href="/save-instagram-reels-to-iphone-camera-roll" className="text-[#e1306c] font-semibold hover:underline">iPhone Camera Roll guide</Link>.
             </p>
           </div>
 
