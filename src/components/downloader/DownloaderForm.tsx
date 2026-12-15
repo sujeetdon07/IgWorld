@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
-import Link from "next/link";
 import dynamic from "next/dynamic";
 import {
   Clipboard,
@@ -430,13 +429,6 @@ export function DownloaderForm({
             <span className="text-[11px] text-[var(--text-muted)] hidden sm:inline">{activeTool === "story" ? "Find active Stories" : "View profile picture"}</span>
           </div>
         )}
-      </div>
-
-      <div className="text-center pt-2 text-xs sm:text-sm">
-        <Link href="/instagram-archive-download#open-export" prefetch={false} className="underline underline-offset-4 font-medium">
-          Open your Instagram archive ZIP
-        </Link>
-        <span className="text-[var(--text-muted)]"> · Save Stories and profile photos on this device</span>
       </div>
 
       {/* Loading Bar State */}
